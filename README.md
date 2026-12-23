@@ -17,7 +17,7 @@ needs, and compiles nothing of the others.
 |---|---|
 | `secrets-rs` | Resolves credentials from environment variables, JSON files or HashiCorp Vault |
 | `auth-rs` | Signs people in with a directory account or an API key, and keeps them signed in |
-| `web-rs` | The web layer of a JSON API: errors, audit events, the UI, browsable pages, configuration |
+| `web-rs` | The web layer of a REST API: errors, audit events, the UI, browsable pages, configuration |
 | `git-rs` | Keeps a local checkout of a repository up to date and reads from it |
 
 ---

@@ -1,4 +1,4 @@
-// web-rs — the web layer a JSON API service shares with its siblings.
+// web-rs — the web layer a REST API service shares with its siblings.
 //
 // What a service's routes do is its own. How it answers on the web is not: the
 // same error shape, the same audit events, the same web UI served from the same
