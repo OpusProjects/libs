@@ -1,17 +1,24 @@
-# Auth
+# Libs
 
-[![auth CI](https://github.com/OpusProjects/auth/actions/workflows/build.yaml/badge.svg)](https://github.com/OpusProjects/auth/actions/workflows/build.yaml)
+[![libs CI](https://github.com/OpusProjects/libs/actions/workflows/build.yaml/badge.svg)](https://github.com/OpusProjects/libs/actions/workflows/build.yaml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-edition%202024-orange.svg?logo=rust)](https://www.rust-lang.org/)
 
-A secrets and sign-in library for web services, written in Rust.
+The libraries our web services share, written in Rust.
 
-Auth holds what a service needs to read a credential and to sign a person in, in one place, so a
-fix lands in every service that uses it at once instead of being copied from one to the next.
+Libs holds what several services need and none should own: reading a credential, signing a person
+in, answering on the web, and keeping a git checkout up to date. A fix lands in every service that
+uses it at once instead of being copied from one to the next.
 
-Two crates in one workspace, released together under one tag: `secrets-rs` resolves credentials
-from environment variables, JSON files or HashiCorp Vault, and `auth-rs` signs people in with
-their directory account or an API key and keeps them signed in with a browser session.
+Four crates in one workspace, released together under one tag. A service depends on the ones it
+needs, and compiles nothing of the others.
+
+| Crate | What it does |
+|---|---|
+| `secrets-rs` | Resolves credentials from environment variables, JSON files or HashiCorp Vault |
+| `auth-rs` | Signs people in with a directory account or an API key, and keeps them signed in |
+| `web-rs` | The web layer of a JSON API: errors, audit events, the UI, browsable pages, configuration |
+| `git-rs` | Keeps a local checkout of a repository up to date and reads from it |
 
 ---
 
@@ -19,13 +26,16 @@ their directory account or an API key and keeps them signed in with a browser se
 
 - **One credential model**: env vars, a JSON file or Vault KV v2, chosen per credential
 - **Native Vault**: token or Kubernetes auth, several Vaults side by side, each with its own cache
-- **Read fresh, cache briefly**: env and files on every use; Vault for `cache_ttl_seconds`
-- **Swappable chain**: a configuration reload replaces the resolver under a running process
 - **LDAP / Active Directory sign-in**: search-then-bind, StartTLS or LDAPS, a private CA
-- **Access rules stay the service's own**: any rule type, matched by user name or group
 - **Login throttle**: per-account failure limit, equal timing for wrong users and passwords
-- **API key middleware**: constant-time key check, keys swappable by a reload, open when none
-- **Browser sessions**: in memory, revoked with their key or the LDAP block, CSRF on every write
+- **API keys and browser sessions**: constant-time checks, revocation, CSRF on every write
+- **One error shape**: every failure is a status and `{"error": "..."}`, never an empty body
+- **Audit events**: who did what to which resource and how it ended, under the `audit` target
+- **The web UI on the API's address**: served behind sign-in, with an API miss never the app
+- **Config over HTTP**: read, write, validate and reload the configuration directory, admin-only
+- **Browsable API**: a browser gets a page for any JSON route, with help, links and actions
+- **Git checkouts**: clone or pull in one call, what a pull brought, and folders at older commits
+- **Credentials off the command line**: tokens, passwords and keys never in a process's arguments
 - **Pinned by tag**: a service depends on a `vX.Y.Z` tag of this repository, never on `main`
 
 ---
@@ -34,9 +44,11 @@ their directory account or an API key and keeps them signed in with a browser se
 
 | Document | What it covers |
 |---|---|
-| [Secrets](docs/secrets.md) | The `secrets-rs` crate: credentials, the backends, `build_chain` and caching |
-| [Sign-in](docs/sign-in.md) | The `auth-rs` crate: LDAP, access rules, the login, API keys, sessions |
-| [Development](docs/development.md) | The workspace, the CI gates, and working on a service against a local copy |
+| [Secrets](docs/secrets.md) | `secrets-rs`: credentials, the backends, `build_chain` and caching |
+| [Auth](docs/auth.md) | `auth-rs`: LDAP, access rules, the login, API keys, sessions |
+| [Web](docs/web.md) | `web-rs`: errors, audit events, the web UI, route help, the configuration API, pages |
+| [Git](docs/git.md) | `git-rs`: `GitPort`, `CliGit`, credentials, each operation, redacting addresses |
+| [Development](docs/development.md) | The workspace, the CI gates, the tests, and using a local copy in a service |
 | [Releasing](docs/releasing.md) | How release-please cuts a version, and how a service moves to it |
 
 ---

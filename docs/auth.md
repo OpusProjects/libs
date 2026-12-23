@@ -1,4 +1,4 @@
-# Sign-in
+# Auth
 
 The `auth-rs` crate: signing a person in with their directory account (LDAP or Active
 Directory), deciding what that gets them through the service's own access rules, and authenticating

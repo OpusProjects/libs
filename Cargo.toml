@@ -1,22 +1,23 @@
-# Two crates, one version: unified-api and unified-gitops pin this repository
-# by tag, so both crates move together and a tag names one consistent pair.
+# Four crates, one version: services pin this repository by tag, so the crates
+# move together and a tag names one consistent set.
 [workspace]
 resolver = "3"
-members = ["crates/secrets-rs", "crates/auth-rs"]
+members = ["crates/secrets-rs", "crates/auth-rs", "crates/web-rs", "crates/git-rs"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.3.2"
 edition = "2024"
 # MSRV, the same as the services that depend on these crates: a language
 # feature newer than their pinned toolchain must fail here first.
 rust-version = "1.96"
 license = "Apache-2.0"
-repository = "https://github.com/OpusProjects/auth"
+repository = "https://github.com/OpusProjects/libs"
 
 # Versions the crates share, declared once (crates name them with
-# `workspace = true`), so the two can never resolve different majors.
+# `workspace = true`), so they can never resolve different majors.
 [workspace.dependencies]
 secrets-rs = { path = "crates/secrets-rs" }
+auth-rs = { path = "crates/auth-rs" }
 # Vault's HTTP API. rustls instead of openssl to keep the build self-contained,
 # the same stack the services already use.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
@@ -40,3 +41,4 @@ dashmap = "6"
 getrandom = "0.4"
 subtle = "2"
 tower = { version = "0.5", default-features = false, features = ["util"] }
+tracing-subscriber = "0.3"

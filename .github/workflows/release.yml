@@ -41,7 +41,7 @@ jobs:
           manifest-file: .release-please-manifest.json
 
       # release-please bumps the workspace version in Cargo.toml but cannot
-      # edit Cargo.lock, where each crate repeats it. Refresh the two
+      # edit Cargo.lock, where each crate repeats it. Refresh the
       # workspace entries on the release branch (nothing else moves:
       # --workspace touches only this workspace's own crates), so the tagged
       # lockfile matches the tagged version.

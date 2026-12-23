@@ -1,4 +1,4 @@
-# Usage
+# Web
 
 How a service uses the `web-rs` crate: the error type its handlers return, the audit events, serving
 its web UI, and the route help its browsable pages read from the OpenAPI document.
@@ -17,15 +17,15 @@ its web UI, and the route help its browsable pages read from the OpenAPI documen
 
 ## Depending on the crate
 
-A service names a release tag of this repository in its `Cargo.toml`, next to the auth crate it already uses.
+A service names a release tag of this repository in its `Cargo.toml`, with the same tag for every crate.
 
 ```toml
-web-rs = { git = "https://github.com/OpusProjects/web", tag = "v0.1.0" }
-auth-rs = { git = "https://github.com/OpusProjects/auth", tag = "v0.3.0" }
+web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
+auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
 ```
 
-Use the `auth-rs` release this crate is built against (its `Cargo.toml` names it): the types the UI
-gate and the audit events take are `auth-rs` types, and two releases of a crate are two sets of types.
+Both lines name the same tag: the types the UI gate and the audit events take are `auth-rs` types,
+and two releases of a crate are two sets of types.
 
 ---
 

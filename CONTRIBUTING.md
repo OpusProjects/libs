@@ -1,7 +1,7 @@
-# Contributing to Unified Auth
+# Contributing to Libs
 
 Thanks for helping out! This is a small project with a few firm conventions —
-following them keeps the history clean and the two services that use it safe.
+following them keeps the history clean and the services that use it safe.
 
 ## Workflow: one logical change per PR
 
@@ -47,20 +47,23 @@ cargo test --workspace
 
 ## Design rules
 
-These crates are libraries two services build on; three rules keep them that way:
+These crates are libraries that services build on; six rules keep them that way:
 
-1. **Nothing service-specific.** A source, an endpoint or an application never
-   appears here. What differs between the services — the label a credential
-   shows, what an access rule grants — stays in the service, behind a generic
-   parameter or a trait (`LdapConfig<R>`, `AccessRule`).
-2. **Configuration stays strict.** Every struct a service deserializes from
-   YAML carries `deny_unknown_fields`, as the services' own do: a typo fails
-   the load naming the key.
-3. **A change here is a change in both services.** Before merging, build
-   unified-api and unified-gitops against your branch (see
-   [docs/development.md](docs/development.md#working-on-a-service-against-a-local-copy)).
+1. **Nothing service-specific.** A source, an endpoint, a route or an application never appears
+   here. What differs between the services (the label a credential shows, what an access rule
+   grants) stays in the service, behind a generic parameter or a trait (`LdapConfig<R>`, `AccessRule`).
+2. **Configuration stays strict.** Every struct a service deserializes from YAML carries
+   `deny_unknown_fields`, as the services' own do: a typo fails the load naming the key.
+3. **The web layer, not the API.** What belongs in `web-rs` is how any route answers on the web:
+   its errors, its events, its UI, its help.
+4. **No secret on a command line.** Credentials travel in environment variables; anything git
+   prints is passed through `redact_userinfo` before it leaves as an error.
+5. **What comes from outside is checked before git sees it.** A revision is a commit id (hex,
+   four to sixty-four characters), never an option or a ref expression.
+6. **A change here is a change in every service that pins it.** Before merging, build them
+   against your branch (see [docs/development.md](docs/development.md#working-on-a-service-against-a-local-copy)).
 
-`auth-rs` depends on `secrets-rs`, never the reverse.
+`web-rs` depends on `auth-rs`, and `auth-rs` on `secrets-rs`, never the reverse.
 
 ## Code comments
 
@@ -79,9 +82,9 @@ services pin and the GitHub Release. See [docs/releasing.md](docs/releasing.md).
 ## Running the test suite
 
 ```bash
-cargo test --workspace    # both crates; no directory, Vault or network needed
+cargo test --workspace    # all four crates; needs git, no directory, Vault or network
 ```
 
-The Vault tests talk to a fake Vault and the LDAP tests to a fake directory, both on
-`127.0.0.1`, so the suite needs no external services. Every line of both crates runs
-in a test, and CI keeps it that way: see [docs/development.md](docs/development.md#tests-and-coverage).
+The Vault, LDAP and web tests talk to fakes on `127.0.0.1` and the git tests to temporary
+repositories, so the suite needs no external services. Every line of the crates runs in a test, and
+CI keeps it that way: see [docs/development.md](docs/development.md#tests-and-coverage).

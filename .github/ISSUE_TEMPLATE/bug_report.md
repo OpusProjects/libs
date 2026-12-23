@@ -18,14 +18,15 @@ A clear description of the bug, and what you expected instead.
 
 ## Environment
 
-- auth version (the tag a service pins, e.g. `v0.1.0`, or a commit SHA):
-- The service and its version (unified-api, unified-gitops):
+- The crate (`secrets-rs`, `auth-rs`, `web-rs` or `git-rs`):
+- libs version (the tag a service pins, e.g. `v0.1.0`, or a commit SHA):
+- The service and its version:
 - Relevant config (redact secrets — the credential items, `server.ui.ldap`, ...):
 
 ## Logs
 
 Paste relevant log lines from the service (run it with `RUST_LOG=debug` for
-more detail). For a failed resolution or sign-in, include the error it logged.
+more detail). For a failed request, include its request id.
 
 ```
 ```

@@ -31,7 +31,7 @@ feature PR ──squash──▶ main ──▶ release-please updates the open 
 2. After each merge, the **Release** workflow (`.github/workflows/release.yml`)
    runs release-please. It keeps **one** pull request open, titled
    `chore: release vX.Y.Z`, that bumps the workspace version in `Cargo.toml`
-   and both crates in `Cargo.lock`, adds the
+   and the four crates in `Cargo.lock`, adds the
    section for that version at the top of `CHANGELOG.md`, and updates
    `.release-please-manifest.json`.
 3. That open pull request is the "unreleased" list: its diff shows exactly what
@@ -150,12 +150,11 @@ gh workflow run build.yaml --ref release-please--branches--main
 
 A release here changes nothing in the services until each one names the new tag.
 
-In unified-api and unified-gitops, open a `build:` pull request (`build: move to auth v0.2.0`) that
-changes the `tag` of both `secrets-rs` and `auth-rs` in `Cargo.toml` and refreshes the
-lockfile:
+In each service, open a `build:` pull request (`build: move to libs v0.5.0`) that changes the `tag` of
+every crate it takes from here in `Cargo.toml`, all to the same one, and refreshes the lockfile:
 
 ```bash
-cargo update -p secrets-rs -p auth-rs
+cargo update -p secrets-rs -p auth-rs -p web-rs -p git-rs   # the ones the service uses
 ```
 
 The service's CI is the check that the release works there. A release that changes what a person

@@ -1,7 +1,7 @@
 # Development
 
-How the workspace is laid out, what CI checks, and how a service depends on these crates — including
-building a service against a local copy before anything is released.
+How the workspace is laid out, what CI checks, how the tests work, and how a service depends on
+these crates, including building it against a local copy before anything is released.
 
 - [Layout](#layout)
 - [CI gates](#ci-gates)
@@ -14,26 +14,29 @@ building a service against a local copy before anything is released.
 
 ## Layout
 
-One Cargo workspace with two crates, sharing one version and one `Cargo.lock`.
+One Cargo workspace with four crates, sharing one version and one `Cargo.lock`.
 
 ```
 Cargo.toml                    # the workspace: members, shared version, shared dependency versions
 crates/
-├── secrets-rs/src/      # credential, port, env, vault, cache, reloadable, chain, mock
-└── auth-rs/src/         # directory, ldap_directory, ldap, login, http/ (auth, session)
-docs/                         # this documentation
+├── secrets-rs/src/           # credential, port, env, vault, cache, reloadable, chain, mock
+├── auth-rs/src/              # directory, ldap_directory, ldap, login, http/ (auth, session)
+├── web-rs/src/               # error, audit, ui_assets, spec, config/, site, pages, login, url
+└── git-rs/src/               # port, cli, redact
+docs/                         # this documentation, one page per crate
 release-please-config.json    # release-please: version files, changelog sections
 .release-please-manifest.json # the last released version
 ```
 
-`auth-rs` depends on `secrets-rs` (the LDAP bind credential is resolved through it), never
-the reverse, so a tool that only needs secrets can depend on `secrets-rs` alone.
+`web-rs` depends on `auth-rs` (who a caller is), and `auth-rs` on `secrets-rs` (the LDAP bind
+credential), never the reverse. `git-rs` depends on none of them. A service that only needs
+secrets or git depends on that crate alone.
 
 ---
 
 ## CI gates
 
-`.github/workflows/build.yaml` runs these on every pull request; `test` is the required check.
+`.github/workflows/build.yaml` runs these on every pull request; `test`, `audit` and `deny` are required.
 
 | Job | What it checks |
 |---|---|
@@ -48,49 +51,54 @@ than their pinned toolchain must fail here, not in their builds.
 
 ## How a service depends on the crates
 
-unified-api and unified-gitops name a release tag of this repository in their `Cargo.toml`.
+A service names a release tag of this repository in its `Cargo.toml`, one line per crate it uses.
 
 ```toml
-secrets-rs = { git = "https://github.com/OpusProjects/auth", tag = "v0.1.0" }
-auth-rs = { git = "https://github.com/OpusProjects/auth", tag = "v0.1.0" }
+secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
+auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
+web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
+git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
 ```
 
-Both lines name the same tag: the crates are released together. The services' `deny.toml` allows
-this one git source (`[sources] allow-git`), which every other git dependency is refused by.
-
-Moving a service to a new release is a `build:` pull request in the service that changes both tags
-and its `Cargo.lock` (`cargo update -p secrets-rs -p auth-rs`).
+Every line names the same tag: the crates are released together, and two releases of a crate are two
+sets of types that do not fit each other. A service that runs cargo-deny allows this one git source
+(`[sources] allow-git`).
 
 ---
 
 ## Working on a service against a local copy
 
-A change here is a change in both services, so build them against it before it is merged.
+A change here is a change in every service that pins it, so build one against it before it is merged.
 
-With auth checked out next to the service, add a `[patch]` section to the service's
-`Cargo.toml` **without committing it**:
+With this repository checked out next to the service, add a `[patch]` section to the service's
+`Cargo.toml` **without committing it**, with the crates that the change touches:
 
 ```toml
-[patch."https://github.com/OpusProjects/auth"]
-secrets-rs = { path = "../auth/crates/secrets-rs" }
-auth-rs = { path = "../auth/crates/auth-rs" }
+[patch."https://github.com/OpusProjects/libs"]
+secrets-rs = { path = "../libs/crates/secrets-rs" }
+auth-rs = { path = "../libs/crates/auth-rs" }
+web-rs = { path = "../libs/crates/web-rs" }
+git-rs = { path = "../libs/crates/git-rs" }
 ```
 
 Then run the service's own gates (`cargo clippy --all-targets -- -D warnings` and `cargo test`):
-its integration tests are what prove a change here did not alter what the service does. Remove the
-section before committing anything in the service.
+its tests are what prove a change here did not alter what the service does. Remove the section
+before committing anything in the service.
 
 ---
 
 ## Where new code goes
 
-New code goes in the crate whose job it is, with its tests in the same file.
+New code goes in the crate whose job it is, with its tests beside it.
 
 - **A new secrets backend:** a `SecretsPort` adapter in `secrets-rs`, and a route to it in
   `chain.rs`. The YAML fields it adds belong on `Credential`, strict like the rest.
 - **A new way to sign in:** a `DirectoryPort` adapter, or a new use case beside `login.rs`, in
   `auth-rs`; a new way to authenticate a request belongs in its `http` module.
-- **Anything one service needs and the other does not:** in that service, not here.
+- **How any route answers on the web:** `web-rs`. What a service's routes do stays in the service.
+- **Something git can do with a checkout:** an operation of `GitPort` in `git-rs`.
+- **Something new that two services need:** a crate of its own under `crates/`, with a page in `docs/`.
+- **Anything one service needs and the others do not:** in that service, not here.
 
 Every new line comes with the test that runs it; see [Tests and coverage](#tests-and-coverage).
 
@@ -98,17 +106,20 @@ Every new line comes with the test that runs it; see [Tests and coverage](#tests
 
 ## Tests and coverage
 
-Every line of both crates runs in a test, and the `test` check fails a pull request that changes that.
+Every line of the crates runs in a test, and the `test` check fails a pull request that changes that.
 
 | Where | What goes there |
 |---|---|
 | `#[cfg(test)] mod tests` at the bottom of a file in `src/` | Unit tests of that file, including its private functions |
-| `crates/secrets-rs/tests/vault_test.rs` | The Vault adapter against a fake Vault: a few axum routes on `127.0.0.1` |
-| `crates/auth-rs/tests/ldap_directory_test.rs` | The LDAP adapter against a fake directory that speaks just enough LDAP (bind, search, unbind) |
+| `secrets-rs/tests/vault_test.rs` | The Vault adapter against a fake Vault: a few axum routes on `127.0.0.1` |
+| `auth-rs/tests/ldap_directory_test.rs` | The LDAP adapter against a fake directory that speaks just enough LDAP |
+| `web-rs/tests/` | A real router over a temporary UI build, an OpenAPI document, config directories and a log subscriber |
+| `git-rs/tests/cli_test.rs` | `CliGit` against real repositories in temporary directories, over `file://` |
+| `git-rs/tests/no_git_test.rs`, `no_tar_test.rs` | What every operation answers without `git`, or without `tar`, on `PATH` |
 
-The suite needs no directory, Vault or network. Test code under `tests/` is not counted by
-`cargo llvm-cov`, which is why the two fakes live there: their own error handling would otherwise
-be lines no test reaches.
+The suite needs the `git` binary, and no directory, Vault or network. The two `no_*` files are their
+own test binaries because each changes `PATH` for the whole process. Test code under `tests/` is not
+counted by `cargo llvm-cov`, which is why the fakes and helpers live there.
 
 ```bash
 cargo llvm-cov --workspace --summary-only          # the number CI checks (lines: 100%)

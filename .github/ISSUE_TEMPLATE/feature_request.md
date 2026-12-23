@@ -12,8 +12,8 @@ What are you trying to do that the project doesn't support today?
 
 ## Proposed solution
 
-What would you like to see? If it's a new secrets backend (a `SecretsPort`)
-or another way to sign in (a `DirectoryPort`), say which.
+What would you like to see, and in which crate? If it's something new that
+several services would share, say which ones.
 
 ## Alternatives considered
 

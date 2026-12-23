@@ -1,4 +1,4 @@
-# Usage
+# Git
 
 How a service uses the `git-rs` crate: the trait it codes against, the adapter that implements
 it, how credentials reach git, and what each operation does.
@@ -20,7 +20,7 @@ it, how credentials reach git, and what each operation does.
 A service names a release tag of this repository in its `Cargo.toml`, never a branch.
 
 ```toml
-git-rs = { git = "https://github.com/OpusProjects/git", tag = "v0.1.0" }
+git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
 ```
 
 The machine that runs the service needs the `git` binary (2.31 or newer, for the credential

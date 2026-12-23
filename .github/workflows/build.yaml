@@ -1,4 +1,4 @@
-name: auth CI
+name: libs CI
 
 on:
   push:
@@ -62,9 +62,9 @@ jobs:
       # suite while measuring, so tests run ONCE per PR — and the floor is
       # enforced by this required check, not by an advisory badge.
       #
-      # Every line of both crates runs in a test, and this keeps it so: a PR
+      # Every line of the crates runs in a test, and this keeps it so: a PR
       # that adds a line no test reaches fails here. Test code under tests/
-      # (the fake Vault and the fake LDAP directory) is not counted.
+      # (the fake Vault, the fake LDAP directory, temporary repositories) is not counted.
       #
       # pipefail: without it the step's status is tee's, and a coverage
       # failure would pass the check.
