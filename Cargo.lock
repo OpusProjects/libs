@@ -92,7 +92,7 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
 name = "auth-rs"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "axum",
  "dashmap",
@@ -532,7 +532,7 @@ dependencies = [
 
 [[package]]
 name = "git-rs"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "base64 0.23.1",
  "tempfile",
@@ -1433,7 +1433,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "secrets-rs"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "axum",
  "reqwest",
@@ -2126,7 +2126,7 @@ dependencies = [
 
 [[package]]
 name = "web-rs"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "auth-rs",
  "axum",
