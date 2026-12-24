@@ -1,6 +1,6 @@
 [package]
 name = "web-rs"
-description = "The web layer of a JSON API service: one error shape, audit events, the web UI served behind sign-in, and route help read from the OpenAPI document"
+description = "The web layer of a REST API service: one error shape, audit events, the web UI served behind sign-in, and route help read from the OpenAPI document"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
