@@ -41,7 +41,7 @@ feature PR ──squash──▶ main ──▶ release-please updates the open 
    workflow then creates the tag `vX.Y.Z` and the GitHub Release titled `vX.Y.Z`,
    with the CHANGELOG section as its notes. Nothing is published to crates.io:
    the tag is what the services pin.
-5. **Then move the services to it**, as described [below](#moving-the-services-to-a-release).
+5. **Each service then gets a pull request that moves it**, as described [below](#moving-the-services-to-a-release).
 
 Never create a tag or a GitHub Release by hand: the next release PR would not
 know about it, and a hand-made release is authored by a person rather than the
@@ -150,13 +150,18 @@ gh workflow run build.yaml --ref release-please--branches--main
 
 A release here changes nothing in the services until each one names the new tag.
 
-In each service, open a `build:` pull request (`build: move to libs v0.5.0`) that changes the `tag` of
-every crate it takes from here in `Cargo.toml`, all to the same one, and refreshes the lockfile:
+Each service opens that pull request by itself, `build: move to libs vX.Y.Z`, within a day of the release. Its
+**Shared libraries** workflow changes the `tag` of every crate it takes from here, all to the same one, and
+refreshes only those crates in `Cargo.lock`. To not wait, run it by hand:
 
 ```bash
-cargo update -p secrets-rs -p auth-rs -p web-rs -p git-rs   # the ones the service uses
+gh workflow run shared-libraries.yml --repo OpusProjects/unified-api   # and unified-gitops, unified-pass
 ```
+
+It never merges, and it keeps that one pull request up to date if there is another release before it is merged. A
+service that needs changes for the release gets them in the same branch, which the workflow then leaves alone.
+How it works is written in [the workflow](https://github.com/OpusProjects/.github/blob/main/.github/workflows/shared-libraries.yml).
 
 The service's CI is the check that the release works there. A release that changes what a person
 sees (a new credential field, a new error) reaches users with the service release that carries it,
-so say so in that service's pull request title, not as `build:`.
+so give that service's pull request a `feat` or `fix` title before merging it.
