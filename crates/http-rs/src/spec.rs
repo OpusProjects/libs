@@ -269,9 +269,8 @@ impl Auth {
     }
 }
 
-// An HMAC of what is sent, for receivers that check signatures (GitHub,
-// Stripe, Svix, most webhook receivers): the digest, encoded, after a
-// prefix, in a header. With `timestamp_header`, the signed text is
+// An HMAC of what is sent, for receivers that check signatures, as most
+// webhook receivers do: the digest, encoded, after a prefix, in a header. With `timestamp_header`, the signed text is
 // `<unix seconds>.<body>` and the seconds go in that header, so a receiver
 // can refuse a replay.
 #[derive(Debug, Clone, PartialEq, Deserialize)]

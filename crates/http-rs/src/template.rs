@@ -371,7 +371,7 @@ mod tests {
                 "event",
                 json!({"host": "web01", "files": ["a.txt", "b.txt"], "n": 3}),
             )
-            .with("response", json!({"url": "/api/v2/jobs/7/"}))
+            .with("response", json!({"url": "/jobs/7/"}))
     }
 
     #[test]
@@ -389,10 +389,7 @@ mod tests {
             s.render_value("$event.host: ${event.n}x, first $event.files.0."),
             json!("web01: 3x, first a.txt.")
         );
-        assert_eq!(
-            s.render_text("https://h$response.url"),
-            "https://h/api/v2/jobs/7/"
-        );
+        assert_eq!(s.render_text("https://h$response.url"), "https://h/jobs/7/");
     }
 
     #[test]
