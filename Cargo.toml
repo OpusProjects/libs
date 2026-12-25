@@ -9,6 +9,7 @@ members = [
     "crates/config-rs",
     "crates/git-rs",
     "crates/http-rs",
+    "crates/webhooks-rs",
 ]
 
 [workspace.package]
@@ -26,6 +27,7 @@ repository = "https://github.com/OpusProjects/libs"
 secrets-rs = { path = "crates/secrets-rs" }
 auth-rs = { path = "crates/auth-rs" }
 web-rs = { path = "crates/web-rs" }
+http-rs = { path = "crates/http-rs" }
 # Vault's HTTP API. rustls instead of openssl to keep the build self-contained,
 # the same stack the services already use.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
