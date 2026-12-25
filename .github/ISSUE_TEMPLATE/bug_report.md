@@ -18,7 +18,7 @@ A clear description of the bug, and what you expected instead.
 
 ## Environment
 
-- The crate (`secrets-rs`, `auth-rs`, `web-rs`, `config-rs`, `git-rs` or `http-rs`):
+- The crate (`secrets-rs`, `auth-rs`, `web-rs`, `config-rs`, `git-rs`, `http-rs` or `webhooks-rs`):
 - libs version (the tag a service pins, e.g. `v0.1.0`, or a commit SHA):
 - The service and its version:
 - Relevant config (redact secrets — the credential items, `server.ui.ldap`, ...):

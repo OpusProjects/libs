@@ -8,8 +8,8 @@ The libraries our web services share, written in Rust.
 
 Libs holds what several services need and none should own: reading a credential, signing a person
 in, answering on the web, looking after a configuration folder, keeping a git checkout up to date,
-and sending an HTTP request. A fix lands in every service that uses it at once instead of being
-copied from one to the next.
+sending an HTTP request, and telling other systems what happened. A fix lands in every service that
+uses it at once instead of being copied from one to the next.
 
 The crates live in one workspace and are released together under one tag. A service depends on the
 ones it needs, and compiles nothing of the others.
@@ -22,6 +22,7 @@ ones it needs, and compiles nothing of the others.
 | `config-rs` | The configuration folder: reads it strictly, writes it safely, reloads it and serves it |
 | `git-rs` | Keeps a local checkout of a repository up to date and reads from it |
 | `http-rs` | Describes an HTTP request in YAML, checks it when the configuration loads, and sends it |
+| `webhooks-rs` | Tells other systems what happened: events, message templates, a queue and its history |
 
 ---
 
@@ -42,6 +43,7 @@ ones it needs, and compiles nothing of the others.
 - **Credentials off the command line**: tokens, passwords and keys never in a process's arguments
 - **HTTP requests in YAML**: templates, OAuth 2.0 or a login call, HMAC signatures, mutual TLS
 - **Sends that survive**: retries with backoff, `Retry-After`, rate limits, following a started job
+- **Webhooks**: each service brings its events; the queue, retries and send history are shared
 - **Pinned by tag**: a service depends on a `vX.Y.Z` tag of this repository, never on `main`
 
 ---
@@ -56,6 +58,7 @@ ones it needs, and compiles nothing of the others.
 | [Config](docs/config.md) | `config-rs`: the folder, loading it, YAML, what a reload changed, the configuration API |
 | [Git](docs/git.md) | `git-rs`: `GitPort`, `CliGit`, credentials, each operation, redacting addresses |
 | [HTTP](docs/http.md) | `http-rs`: the request in YAML, authentication, signatures, retries, templates |
+| [Webhooks](docs/webhooks.md) | `webhooks-rs`: the webhook in YAML, a service's events, the dispatcher, the listing |
 | [Development](docs/development.md) | The workspace, the CI gates, the tests, and using a local copy in a service |
 | [Releasing](docs/releasing.md) | How release-please cuts a version, and how a service moves to it |
 
