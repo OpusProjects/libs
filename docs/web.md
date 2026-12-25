@@ -226,6 +226,7 @@ Pages are served with a CSP that allows only their inline style, `Cache-Control:
 |---|---|
 | `login_form(site, sign_in, next, headers)` | `GET /api/v1/login`: the form, with a fresh challenge |
 | `login_submit(site, sign_in, keys, sessions, ttl, headers, form)` | `POST /api/v1/login`: checks it, opens the session, redirects to `next` |
+| `extend(site, sessions, headers)` | `POST /api/v1/session/extend`: gives the session its lifetime again, and renews its cookie |
 | `logout(site, sessions, headers, next)` | `POST /api/v1/logout`: ends the session server-side |
 
 The form only accepts a submission paired with the challenge cookie it planted, so a page on another
@@ -245,3 +246,8 @@ impl SignIn<Permissions> for Directory<'_> {
 What an account may touch comes from the service's own access rules, which is why checking it is
 the service's: `ldap_login` answers the account's name and its permissions, or one of the
 `LoginError`s. Each error is shown in its own words, with a status that tells the cases apart.
+
+A service mounts `extend` behind its key middleware, so it takes the session cookie and the
+`X-CSRF-Token` header; the other routes are public. It answers `204` with the new time left in
+`X-Session-Expires-In`, or `401` when the cookie holds no live session. How long a session can be
+extended is in [Browser sessions](auth.md#browser-sessions).

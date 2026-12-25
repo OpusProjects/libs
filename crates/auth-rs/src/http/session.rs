@@ -51,7 +51,21 @@ pub struct Session<P> {
     // authenticates by cookie. See `auth::require_api_key` for why.
     pub csrf: String,
     expires_at: Instant,
+    // When it was opened, and for how long: what an extension starts from.
+    opened_at: Instant,
+    ttl: Duration,
 }
+
+// The longest a session lasts, however many times it is extended. What a
+// login granted is decided at the login: a person taken out of a directory
+// group keeps the old permissions until the session ends, so it has to end.
+// A longer configured lifetime is the operator's own choice, and stands.
+pub const LONGEST_SESSION: Duration = Duration::from_secs(12 * 3600);
+
+// The response header that tells a browser how many seconds its session has
+// left, so that a page can warn before it ends. On every answer to a request
+// that a session authenticated, and on no other.
+pub const EXPIRES_IN_HEADER: &str = "x-session-expires-in";
 
 // Generic over the service's permissions type: the store only keeps it and
 // hands a clone back, so it never needs to know what a scope looks like.
@@ -95,6 +109,7 @@ impl<P: Permission> SessionStore<P> {
 
         let token = random_token();
         let csrf = random_token();
+        let now = Instant::now();
         self.sessions.insert(
             token.clone(),
             Session {
@@ -103,7 +118,9 @@ impl<P: Permission> SessionStore<P> {
                 key_id,
                 permissions,
                 csrf: csrf.clone(),
-                expires_at: Instant::now() + ttl,
+                expires_at: now + ttl,
+                opened_at: now,
+                ttl,
             },
         );
         Issued { token, csrf }
@@ -119,17 +136,42 @@ impl<P: Permission> SessionStore<P> {
         // would deadlock.
         let live = {
             let session = self.sessions.get(token)?;
-            (Instant::now() < session.expires_at).then(|| Authenticated {
+            let left = session.expires_at.saturating_duration_since(Instant::now());
+            (!left.is_zero()).then(|| Authenticated {
                 key_name: session.key_name.clone(),
                 kind: session.kind,
                 permissions: session.permissions.clone(),
                 csrf: session.csrf.clone(),
+                expires_in: left,
             })
         };
         if live.is_none() {
             self.sessions.remove(token);
         }
         live
+    }
+
+    // Starts the session's time again, up to LONGEST_SESSION after it was
+    // opened. Returns how long it has now, or None when there is no such
+    // session or it is over: an expired one is never brought back.
+    pub fn extend(&self, token: &str) -> Option<Duration> {
+        self.extend_at(token, Instant::now())
+    }
+
+    // The clock is a parameter so a test can stand hours after the login by
+    // adding to an Instant. Taking hours away from one is not an option: it
+    // may panic on a machine that started less than that ago.
+    fn extend_at(&self, token: &str, now: Instant) -> Option<Duration> {
+        // `get_mut` holds the write lock of the token's shard until this
+        // function returns, so nothing in here may touch the map again. An
+        // expired entry is therefore left for `get` or the next login to drop.
+        let mut session = self.sessions.get_mut(token)?;
+        if now >= session.expires_at {
+            return None;
+        }
+        let last = session.opened_at + LONGEST_SESSION.max(session.ttl);
+        session.expires_at = (now + session.ttl).min(last);
+        Some(session.expires_at.saturating_duration_since(now))
     }
 
     pub fn remove(&self, token: &str) {
@@ -175,6 +217,8 @@ pub struct Authenticated<P> {
     pub kind: SessionKind,
     pub permissions: P,
     pub csrf: String,
+    // How long the session had left when it was looked up.
+    pub expires_in: Duration,
 }
 
 // 256 bits from the OS, hex-encoded. Never the API key itself: a key in a
@@ -443,6 +487,69 @@ mod tests {
         );
         assert!(store.get(&issued.token).is_none());
         assert_eq!(store.len(), 0, "the expired entry must not be kept");
+    }
+
+    // Opens a session and says when, for the tests that then stand at a later
+    // moment.
+    fn opened(store: &SessionStore<Perm>, ttl: Duration) -> (String, Instant) {
+        let token = store
+            .create("AWX".into(), SessionKind::ApiKey, None, admin(), ttl)
+            .token;
+        // The map's guard is a temporary, dropped at the end of this line.
+        let at = store.sessions.get(&token).unwrap().opened_at;
+        (token, at)
+    }
+
+    #[test]
+    fn extending_a_session_starts_its_time_again() {
+        let store = store();
+        let minute = Duration::from_secs(60);
+        let (token, at) = opened(&store, minute);
+        assert!(store.get(&token).unwrap().expires_in <= minute);
+
+        // Fifty seconds in, it has a whole minute again.
+        let later = at + Duration::from_secs(50);
+        assert_eq!(store.extend_at(&token, later), Some(minute));
+        assert!(store.get(&token).unwrap().expires_in > minute);
+
+        // By the real clock too, which is what a service calls.
+        assert_eq!(store.extend(&token), Some(minute));
+    }
+
+    #[test]
+    fn a_session_is_never_extended_past_the_longest() {
+        let store = store();
+        let hour = Duration::from_secs(3600);
+        let (token, at) = opened(&store, hour);
+        // Extended every half hour, as a page left open would.
+        let half = hour / 2;
+        for n in 1..=22 {
+            assert_eq!(store.extend_at(&token, at + half * n), Some(hour));
+        }
+        // Half an hour before the limit, that half hour is all there is...
+        let last = at + LONGEST_SESSION;
+        assert_eq!(store.extend_at(&token, last - half), Some(half));
+        // ...and at the limit it is over.
+        assert_eq!(store.extend_at(&token, last), None);
+    }
+
+    // An operator who configured a day gets the day, and no more than it.
+    #[test]
+    fn a_longer_configured_lifetime_is_its_own_limit() {
+        let store = store();
+        let hour = Duration::from_secs(3600);
+        let (token, at) = opened(&store, hour * 24);
+        assert_eq!(store.extend_at(&token, at + hour * 13), Some(hour * 11));
+    }
+
+    #[test]
+    fn a_session_that_is_over_is_never_brought_back() {
+        let store = store();
+        let (token, _) = opened(&store, Duration::ZERO);
+        assert_eq!(store.extend(&token), None);
+        assert!(store.get(&token).is_none());
+        // Nor one that never was
+        assert_eq!(store.extend("nope"), None);
     }
 
     // A browser that logged in and never came back is never looked up; the

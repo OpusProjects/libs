@@ -2,14 +2,15 @@ use std::future::Future;
 use std::time::Duration;
 
 use auth_rs::http::{
-    ApiKeyRegistry, Permission, SessionKind, SessionStore, cookie_value, csrf_matches, match_token,
-    new_token,
+    ApiKeyRegistry, EXPIRES_IN_HEADER, Permission, SessionKind, SessionStore, cookie_value,
+    csrf_matches, match_token, new_token,
 };
 use auth_rs::login::LoginError;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 
+use crate::error::ApiError;
 use crate::pages::{CSP, Html, THEMES, palette_css};
 use crate::site::Site;
 use crate::url::{is_local_path, query_escape};
@@ -331,6 +332,40 @@ fn with_challenge(site: &Site, mut response: Response, challenge: &str) -> Respo
     response
 }
 
+// Gives the browser its session cookie, to keep for `max_age`. Shared by the
+// sign-in and the extension: a cookie replaces an earlier one only when its
+// name and path are the same, so both have to write it alike.
+//
+// Secure is NOT set here: the console is reachable over plain HTTP in a
+// port-forward or a local run, and a Secure cookie would silently never be
+// stored there — a login that appears to work and does nothing. In a real
+// deployment this sits behind TLS at the ingress, and the attributes that
+// do the security work are HttpOnly (no script can read it; there are no
+// scripts anyway) and SameSite=Strict (the browser will not attach it to a
+// request another site caused), backed by the CSRF token on every write.
+fn with_session_cookie(
+    site: &Site,
+    mut response: Response,
+    token: &str,
+    max_age: Duration,
+) -> Response {
+    let cookie = format!(
+        "{}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}",
+        site.session_cookie,
+        max_age.as_secs()
+    );
+    // Nothing to set when the value is not a valid header (it always is: a
+    // cookie name, a session token and a number). Written as an extend rather
+    // than an if let, whose never-taken else rust 1.100 counts as a line no
+    // test can reach.
+    response.headers_mut().extend(
+        HeaderValue::from_str(&cookie)
+            .ok()
+            .map(|value| (header::SET_COOKIE, value)),
+    );
+    response
+}
+
 // POST /api/v1/login: an API key, or a directory account when the service has
 // one configured, becomes a browser session.
 #[allow(clippy::too_many_arguments)]
@@ -465,31 +500,51 @@ pub async fn login_submit<P: Permission, S: SignIn<P>>(
 
     tracing::info!(key_name = %name, "browser session opened");
 
-    // Secure is NOT set here: the console is reachable over plain HTTP in a
-    // port-forward or a local run, and a Secure cookie would silently never be
-    // stored there — a login that appears to work and does nothing. In a real
-    // deployment this sits behind TLS at the ingress, and the attributes that
-    // do the security work are HttpOnly (no script can read it; there are no
-    // scripts anyway) and SameSite=Strict (the browser will not attach it to a
-    // request another site caused), backed by the CSRF token on every write.
-    let cookie = format!(
-        "{}={}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}",
-        site.session_cookie,
-        issued.token,
-        ttl.as_secs()
-    );
+    with_session_cookie(
+        site,
+        axum::response::Redirect::to(&next).into_response(),
+        &issued.token,
+        ttl,
+    )
+}
 
-    let mut response = axum::response::Redirect::to(&next).into_response();
-    // Nothing to set when the value is not a valid header (it always is: a
-    // cookie name, a session token and a number). Written as an extend rather
-    // than an if let, whose never-taken else rust 1.100 counts as a line no
-    // test can reach.
-    response.headers_mut().extend(
-        HeaderValue::from_str(&cookie)
-            .ok()
-            .map(|value| (header::SET_COOKIE, value)),
-    );
+// POST /api/v1/session/extend: the person is still there, so the session's
+// configured lifetime starts again, up to auth-rs's LONGEST_SESSION after the
+// sign-in.
+//
+// The service mounts it BEHIND the key middleware, unlike the other routes
+// here: that is what asks for the CSRF token, without which a page on another
+// site could keep a session open for as long as it liked.
+//
+// The cookie is sent again because the browser counts its Max-Age from the
+// moment it was set: with only the store extended, the browser would still
+// drop the cookie at the original time, and the session with it.
+pub fn extend<P: Permission>(
+    site: &Site,
+    sessions: &SessionStore<P>,
+    headers: &HeaderMap,
+) -> Response {
+    // Each step answers an Option, and the first None ends the chain: no
+    // cookie header, not text, no session cookie in it, or no live session.
+    let extended = headers
+        .get(header::COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|c| cookie_value(c, site.session_cookie))
+        .and_then(|token| Some((token, sessions.extend(token)?)));
+
+    let Some((token, left)) = extended else {
+        return ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "no browser session to extend: sign in again",
+        )
+        .into_response();
+    };
+
+    let mut response = StatusCode::NO_CONTENT.into_response();
     response
+        .headers_mut()
+        .insert(EXPIRES_IN_HEADER, left.as_secs().into());
+    with_session_cookie(site, response, token, left)
 }
 
 // A sign-out form may say where the next sign-in should land (the UI posts

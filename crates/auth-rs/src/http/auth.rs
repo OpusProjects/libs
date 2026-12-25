@@ -1,4 +1,5 @@
 use std::sync::{Arc, RwLock};
+use std::time::Duration;
 
 use axum::extract::Request;
 use axum::http::{Method, StatusCode};
@@ -8,7 +9,8 @@ use subtle::ConstantTimeEq;
 
 use super::Permission;
 use super::session::{
-    Authenticated, FormControls, SessionKind, Sessions, cookie_value, csrf_matches,
+    Authenticated, EXPIRES_IN_HEADER, FormControls, SessionKind, Sessions, cookie_value,
+    csrf_matches,
 };
 
 // A configured key with its secret already resolved from the environment
@@ -148,15 +150,23 @@ pub fn presented_token(headers: &axum::http::HeaderMap) -> Option<&str> {
 }
 
 // The browser session behind this request, if it has one and the store is
-// mounted. Returns the session's identity, never the session token.
-fn session_auth<P: Permission>(cookie: &str, request: &Request) -> Option<Authenticated<P>> {
+// mounted: its identity, and the store and token to look it up again with once
+// the handler has run. The token stays inside the middleware; handlers never
+// see it. Both are owned copies (the store's is a pointer), because the request
+// they are read from is moved into the handler.
+fn session_auth<P: Permission>(
+    cookie: &str,
+    request: &Request,
+) -> Option<(Authenticated<P>, Sessions<P>, String)> {
     let sessions = request.extensions().get::<Sessions<P>>()?;
     let header = request
         .headers()
         .get(axum::http::header::COOKIE)?
         .to_str()
         .ok()?;
-    sessions.0.get(cookie_value(header, cookie)?)
+    let token = cookie_value(header, cookie)?;
+    let auth = sessions.0.get(token)?;
+    Some((auth, sessions.clone(), token.to_string()))
 }
 
 // Constant-time comparison per key, and no early break: the scan always
@@ -224,7 +234,7 @@ pub async fn require_api_key<P: Permission>(
     // should authenticate as that key even from inside a browser that happens
     // to hold a cookie.
     if presented_token(request.headers()).is_none()
-        && let Some(auth) = session_auth::<P>(cookie, &request)
+        && let Some((auth, sessions, token)) = session_auth::<P>(cookie, &request)
     {
         // CSRF, and only here. A cookie is an AMBIENT credential: the browser
         // attaches it to any request any page can cause, so a page on the
@@ -291,6 +301,19 @@ pub async fn require_api_key<P: Permission>(
         // how the page knows whose session it is rendering for, and which CSRF
         // token its action forms must carry.
         response.extensions_mut().insert(identity);
+        // For the page to warn before the session ends. Looked up again rather
+        // than taken from `auth`: the handler may have run for a minute, and
+        // meanwhile another tab may have extended the session, or it may have
+        // ended (zero). `or_insert` keeps a value the handler set itself, as
+        // the extension does.
+        let left = sessions
+            .0
+            .get(&token)
+            .map_or(Duration::ZERO, |session| session.expires_in);
+        response
+            .headers_mut()
+            .entry(EXPIRES_IN_HEADER)
+            .or_insert(left.as_secs().into());
         return Ok(response);
     }
 
@@ -327,7 +350,6 @@ mod tests {
     use axum::middleware;
     use axum::response::IntoResponse;
     use axum::routing::get;
-    use std::time::Duration;
     use tower::ServiceExt;
 
     // A stand-in for a service's permissions: an admin, or one named scope.
@@ -680,5 +702,64 @@ mod tests {
             .body(Body::empty())
             .unwrap();
         assert_eq!(app.oneshot(plain).await.unwrap().status(), StatusCode::OK);
+    }
+
+    // ------------------------------------------- how long a session has left
+
+    #[tokio::test]
+    async fn a_session_is_told_how_long_it_has_left() {
+        let (app, issued) = with_session(SessionKind::Directory);
+        let request = by_cookie("GET", "/protected", &issued.token)
+            .body(Body::empty())
+            .unwrap();
+        let resp = app.oneshot(request).await.unwrap();
+        let left = resp.headers()[EXPIRES_IN_HEADER].to_str().unwrap();
+        // Opened with sixty seconds, rounded down
+        assert!((50..=60).contains(&left.parse::<u64>().unwrap()), "{left}");
+    }
+
+    #[tokio::test]
+    async fn only_a_session_is_told() {
+        // By key, even from a browser that holds a session cookie
+        let (app, issued) = with_session(SessionKind::Directory);
+        let by_key = by_cookie("GET", "/protected", &issued.token)
+            .header("x-api-key", "secret")
+            .body(Body::empty())
+            .unwrap();
+        let resp = app.oneshot(by_key).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert!(!resp.headers().contains_key(EXPIRES_IN_HEADER));
+
+        // On an open instance
+        let resp = test_app(vec![]).oneshot(ask(None)).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert!(!resp.headers().contains_key(EXPIRES_IN_HEADER));
+    }
+
+    // The answer tells the time left when it is sent, not when the request
+    // came in: here the session ends while the handler runs.
+    #[tokio::test]
+    async fn a_session_that_ends_during_the_request_has_nothing_left() {
+        let sessions = Arc::new(SessionStore::new());
+        let issued = sessions.create(
+            "ldap:jdoe".into(),
+            SessionKind::Directory,
+            None,
+            Perm::Admin,
+            Duration::from_secs(60),
+        );
+        let store = Arc::clone(&sessions);
+        let end = move || async move { store.end_directory_sessions().to_string() };
+        let app = guarded(Router::new().route("/end", get(end)))
+            .layer(axum::Extension(ApiKeys::new(Arc::new(
+                ApiKeyRegistry::new(vec![admin_key("k", "secret")]),
+            ))))
+            .layer(axum::Extension(Sessions::new(sessions)));
+        let request = by_cookie("GET", "/end", &issued.token)
+            .body(Body::empty())
+            .unwrap();
+        let resp = app.oneshot(request).await.unwrap();
+        assert_eq!(resp.headers()[EXPIRES_IN_HEADER], "0");
+        assert_eq!(body_string(resp).await, "1");
     }
 }

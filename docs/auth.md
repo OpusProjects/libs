@@ -30,7 +30,7 @@ A port, its LDAP adapter, the configuration block and the use case that joins th
 | `ldap` | `LdapConfig<R>`, `LdapServer`, the `AccessRule` trait, `rule_names` and `user_filter` |
 | `login` | `ldap_login`, `throttled_ldap_login`, `LoginThrottle`, `LoggedIn<G>`, `LoginError` |
 | `http::auth` | `ResolvedApiKey<P>`, `ApiKeyRegistry<P>`, `require_api_key`, `AuthContext<P>`, `Rejection` |
-| `http::session` | `SessionStore<P>`, `SessionKind`, `form_action`, `csrf_matches`, `cookie_value`, `new_token` |
+| `http::session` | `SessionStore<P>`, `SessionKind`, `EXPIRES_IN_HEADER`, `LONGEST_SESSION`, `form_action`, `csrf_matches`, `cookie_value`, `new_token` |
 | `http` | The `Permission` trait each service's permissions type implements |
 
 The bind credential is resolved through a `secrets_rs::SecretsPort`, like any other credential.
@@ -155,6 +155,17 @@ separate CSRF token, and records how it was opened, which decides what ends it:
 
 - **`SessionKind::ApiKey`**: ended by `retain_keys` when its key's `id` leaves the configuration.
 - **`SessionKind::Directory`**: ended by `end_directory_sessions` when the LDAP block changes.
+
+Every answer to a request that a session authenticated carries `X-Session-Expires-In`, the whole
+seconds the session has left when the answer is sent, so a page can warn before it ends. No other
+answer has it: not one to an API key, not one of an open instance, and not a refusal by the
+middleware, such as a write without its CSRF token.
+
+`SessionStore::extend` starts the configured lifetime again and returns how long the session now
+has. It never goes past `LONGEST_SESSION`, 12 hours after the sign-in, or past the configured
+lifetime when that is longer: what a sign-in granted is decided at the sign-in, so every session
+has to end. One that is over is never brought back. The route for it is
+[`login::extend`](web.md#the-sign-in-form), which renews the browser's cookie too.
 
 `form_action` makes an HTML form usable against the API: it lifts `_csrf` out of the body for the
 middleware, moves the other fields to the query, and turns `_method=DELETE` into a DELETE, but only
