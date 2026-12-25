@@ -63,7 +63,7 @@ These crates are libraries that services build on; six rules keep them that way:
 6. **A change here is a change in every service that pins it.** Before merging, build them
    against your branch (see [docs/development.md](docs/development.md#working-on-a-service-against-a-local-copy)).
 
-`web-rs` depends on `auth-rs`, and `auth-rs` on `secrets-rs`, never the reverse.
+`web-rs` depends on `auth-rs`, and `auth-rs` and `http-rs` on `secrets-rs`, never the reverse.
 
 ## Code comments
 
@@ -82,7 +82,7 @@ services pin and the GitHub Release. See [docs/releasing.md](docs/releasing.md).
 ## Running the test suite
 
 ```bash
-cargo test --workspace    # all four crates; needs git, no directory, Vault or network
+cargo test --workspace    # every crate; needs git, no directory, Vault or network
 ```
 
 The Vault, LDAP and web tests talk to fakes on `127.0.0.1` and the git tests to temporary

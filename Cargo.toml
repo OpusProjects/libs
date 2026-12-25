@@ -1,8 +1,14 @@
-# Four crates, one version: services pin this repository by tag, so the crates
+# Several crates, one version: services pin this repository by tag, so the crates
 # move together and a tag names one consistent set.
 [workspace]
 resolver = "3"
-members = ["crates/secrets-rs", "crates/auth-rs", "crates/web-rs", "crates/git-rs"]
+members = [
+    "crates/secrets-rs",
+    "crates/auth-rs",
+    "crates/web-rs",
+    "crates/git-rs",
+    "crates/http-rs",
+]
 
 [workspace.package]
 version = "0.4.0"

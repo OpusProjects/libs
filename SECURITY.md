@@ -62,6 +62,10 @@ a fix ships, the advisory is published and credited unless you prefer otherwise.
   error before it is returned, so they do not reach a log or an API response. The address itself
   is still on git's command line while it runs: prefer a credential over writing one into the
   address.
+- **An outbound request never shows its secrets.** A network error is reported without the address,
+  a listing shows an address as scheme and host only, and a missing credential is named with the
+  field it lacks. Redirects are not followed unless the configuration says so, because the body and
+  the credentials would go wherever the receiver points.
 - **Git never prompts.** `GIT_TERMINAL_PROMPT=0` is set on every run: a missing credential fails
   instead of hanging on a prompt nobody will answer.
 - **A commit id is checked before it reaches a command line**: four to sixty-four hexadecimal

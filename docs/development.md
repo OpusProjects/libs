@@ -14,7 +14,7 @@ these crates, including building it against a local copy before anything is rele
 
 ## Layout
 
-One Cargo workspace with four crates, sharing one version and one `Cargo.lock`.
+One Cargo workspace with every crate in it, sharing one version and one `Cargo.lock`.
 
 ```
 Cargo.toml                    # the workspace: members, shared version, shared dependency versions
@@ -22,15 +22,17 @@ crates/
 ├── secrets-rs/src/           # credential, port, env, vault, cache, reloadable, chain, mock
 ├── auth-rs/src/              # directory, ldap_directory, ldap, login, http/ (auth, session)
 ├── web-rs/src/               # error, audit, ui_assets, spec, config/, site, pages, login, url
-└── git-rs/src/               # port, cli, redact
+├── git-rs/src/               # port, cli, redact
+└── http-rs/src/              # spec, template, engine, port, client
 docs/                         # this documentation, one page per crate
 release-please-config.json    # release-please: version files, changelog sections
 .release-please-manifest.json # the last released version
 ```
 
 `web-rs` depends on `auth-rs` (who a caller is), and `auth-rs` on `secrets-rs` (the LDAP bind
-credential), never the reverse. `git-rs` depends on none of them. A service that only needs
-secrets or git depends on that crate alone.
+credential), never the reverse. `http-rs` depends on `secrets-rs` too, for the credentials a request
+reads. `git-rs` depends on none of them. A service that only needs secrets or git depends on that
+crate alone.
 
 ---
 
@@ -54,10 +56,11 @@ than their pinned toolchain must fail here, not in their builds.
 A service names a release tag of this repository in its `Cargo.toml`, one line per crate it uses.
 
 ```toml
-secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
-auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
-web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
-git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
+secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "vX.Y.Z" }
+auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "vX.Y.Z" }
+web-rs = { git = "https://github.com/OpusProjects/libs", tag = "vX.Y.Z" }
+git-rs = { git = "https://github.com/OpusProjects/libs", tag = "vX.Y.Z" }
+http-rs = { git = "https://github.com/OpusProjects/libs", tag = "vX.Y.Z" }
 ```
 
 Every line names the same tag: the crates are released together, and two releases of a crate are two
@@ -79,6 +82,7 @@ secrets-rs = { path = "../libs/crates/secrets-rs" }
 auth-rs = { path = "../libs/crates/auth-rs" }
 web-rs = { path = "../libs/crates/web-rs" }
 git-rs = { path = "../libs/crates/git-rs" }
+http-rs = { path = "../libs/crates/http-rs" }
 ```
 
 Then run the service's own gates (`cargo clippy --all-targets -- -D warnings` and `cargo test`):
@@ -97,6 +101,8 @@ New code goes in the crate whose job it is, with its tests beside it.
   `auth-rs`; a new way to authenticate a request belongs in its `http` module.
 - **How any route answers on the web:** `web-rs`. What a service's routes do stays in the service.
 - **Something git can do with a checkout:** an operation of `GitPort` in `git-rs`.
+- **A new way to authenticate, sign or carry a request:** `http-rs`. What a request is about stays in
+  the service, as the roots its templates may name.
 - **Something new that two services need:** a crate of its own under `crates/`, with a page in `docs/`.
 - **Anything one service needs and the others do not:** in that service, not here.
 
@@ -116,6 +122,7 @@ Every line of the crates runs in a test, and the `test` check fails a pull reque
 | `web-rs/tests/` | A real router over a temporary UI build, an OpenAPI document, config directories and a log subscriber |
 | `git-rs/tests/cli_test.rs` | `CliGit` against real repositories in temporary directories, over `file://` |
 | `git-rs/tests/no_git_test.rs`, `no_tar_test.rs` | What every operation answers without `git`, or without `tar`, on `PATH` |
+| `http-rs/tests/send_test.rs` | A request from its YAML to a real server on `127.0.0.1`, with a job to wait for |
 
 The suite needs the `git` binary, and no directory, Vault or network. The two `no_*` files are their
 own test binaries because each changes `PATH` for the whole process. Test code under `tests/` is not

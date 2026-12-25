@@ -7,11 +7,11 @@
 The libraries our web services share, written in Rust.
 
 Libs holds what several services need and none should own: reading a credential, signing a person
-in, answering on the web, and keeping a git checkout up to date. A fix lands in every service that
-uses it at once instead of being copied from one to the next.
+in, answering on the web, keeping a git checkout up to date, and sending an HTTP request. A fix
+lands in every service that uses it at once instead of being copied from one to the next.
 
-Four crates in one workspace, released together under one tag. A service depends on the ones it
-needs, and compiles nothing of the others.
+The crates live in one workspace and are released together under one tag. A service depends on the
+ones it needs, and compiles nothing of the others.
 
 | Crate | What it does |
 |---|---|
@@ -19,6 +19,7 @@ needs, and compiles nothing of the others.
 | `auth-rs` | Signs people in with a directory account or an API key, and keeps them signed in |
 | `web-rs` | The web layer of a REST API: errors, audit events, the UI, browsable pages, configuration |
 | `git-rs` | Keeps a local checkout of a repository up to date and reads from it |
+| `http-rs` | Describes an HTTP request in YAML, checks it when the configuration loads, and sends it |
 
 ---
 
@@ -36,6 +37,8 @@ needs, and compiles nothing of the others.
 - **Browsable API**: a browser gets a page for any JSON route, with help, links and actions
 - **Git checkouts**: clone or pull in one call, what a pull brought, and folders at older commits
 - **Credentials off the command line**: tokens, passwords and keys never in a process's arguments
+- **HTTP requests in YAML**: templates, OAuth 2.0 or a login call, HMAC signatures, mutual TLS
+- **Sends that survive**: retries with backoff, `Retry-After`, rate limits, following a started job
 - **Pinned by tag**: a service depends on a `vX.Y.Z` tag of this repository, never on `main`
 
 ---
@@ -48,6 +51,7 @@ needs, and compiles nothing of the others.
 | [Auth](docs/auth.md) | `auth-rs`: LDAP, access rules, the login, API keys, sessions |
 | [Web](docs/web.md) | `web-rs`: errors, audit events, the web UI, route help, the configuration API, pages |
 | [Git](docs/git.md) | `git-rs`: `GitPort`, `CliGit`, credentials, each operation, redacting addresses |
+| [HTTP](docs/http.md) | `http-rs`: the request in YAML, authentication, signatures, retries, templates |
 | [Development](docs/development.md) | The workspace, the CI gates, the tests, and using a local copy in a service |
 | [Releasing](docs/releasing.md) | How release-please cuts a version, and how a service moves to it |
 
