@@ -8,16 +8,16 @@ use std::sync::{Arc, Mutex};
 use auth_rs::http::{AuthContext, AuthMethod};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use serde::Serialize;
-use web_rs::ApiError;
-use web_rs::config::api::{
+use config_rs::api::{
     delete_config_file, get_config, get_config_file, put_config, put_config_file, reload_config,
     validate_config,
 };
-use web_rs::config::{
+use config_rs::{
     ConfigBundle, ConfigChange, ConfigErrors, ConfigFileStat, ConfigHost, ConfigMetric,
     ConfigStore, FsConfigStore, Pending, config_files,
 };
+use serde::Serialize;
+use web_rs::ApiError;
 
 type Files = BTreeMap<String, String>;
 

@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-use web_rs::config::{
+use config_rs::{
     ConfigChange, ConfigErrors, ConfigStore, FsConfigStore, config_files, directory_etag,
     sha256_hex,
 };

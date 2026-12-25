@@ -13,13 +13,7 @@ publish = false
 
 [dependencies]
 axum.workspace = true
-# A file's modification time as RFC 3339, in the config API's listing. 0.2,
-# the line croner uses, so a service carries a single jiff. Only UTC is ever
-# formatted, so none of the time zone database features.
-jiff = { version = "1.0", default-features = false, features = ["std"] }
 serde.workspace = true
-# Content hashes: a config file's ETag, and the directory's
-sha2 = "0.11"
 # The browsable pages read and render the JSON a handler produced
 serde_json.workspace = true
 # The ServeDir/ServeFile services the web UI is served with
@@ -28,7 +22,7 @@ tower-http = { version = "0.7", features = ["fs"] }
 tracing.workspace = true
 # The same major as the services: ErrorBody's schema is part of their
 # OpenAPI documents, and a schema only fits the utoipa it was derived for.
-utoipa = { version = "6", features = ["axum_extras"] }
+utoipa.workspace = true
 # API keys and browser sessions: who a request is, for the audit events and
 # for the sign-in gate in front of the web UI
 auth-rs.workspace = true

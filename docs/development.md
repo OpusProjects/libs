@@ -21,7 +21,8 @@ Cargo.toml                    # the workspace: members, shared version, shared d
 crates/
 ├── secrets-rs/src/           # credential, port, env, vault, cache, reloadable, chain, mock
 ├── auth-rs/src/              # directory, ldap_directory, ldap, login, http/ (auth, session)
-├── web-rs/src/               # error, audit, ui_assets, spec, config/, site, pages, login, url
+├── web-rs/src/               # error, audit, ui_assets, spec, site, pages, login, url
+├── config-rs/src/            # yaml, files, items, errors, store, reload, keys, api, handlers
 ├── git-rs/src/               # port, cli, redact
 └── http-rs/src/              # spec, template, engine, port, client
 docs/                         # this documentation, one page per crate
@@ -29,7 +30,8 @@ release-please-config.json    # release-please: version files, changelog section
 .release-please-manifest.json # the last released version
 ```
 
-`web-rs` depends on `auth-rs` (who a caller is), and `auth-rs` on `secrets-rs` (the LDAP bind
+`config-rs` depends on `web-rs` (its errors and audit events) and on `auth-rs` (who a caller is, the
+API keys a reload swaps), `web-rs` on `auth-rs`, and `auth-rs` on `secrets-rs` (the LDAP bind
 credential), never the reverse. `http-rs` depends on `secrets-rs` too, for the credentials a request
 reads. `git-rs` depends on none of them. A service that only needs secrets or git depends on that
 crate alone.
@@ -56,11 +58,12 @@ than their pinned toolchain must fail here, not in their builds.
 A service names a release tag of this repository in its `Cargo.toml`, one line per crate it uses.
 
 ```toml
-secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "vX.Y.Z" }
-auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "vX.Y.Z" }
-web-rs = { git = "https://github.com/OpusProjects/libs", tag = "vX.Y.Z" }
-git-rs = { git = "https://github.com/OpusProjects/libs", tag = "vX.Y.Z" }
-http-rs = { git = "https://github.com/OpusProjects/libs", tag = "vX.Y.Z" }
+secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
+auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
+web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
+config-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
+git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
+http-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
 ```
 
 Every line names the same tag: the crates are released together, and two releases of a crate are two
@@ -81,6 +84,7 @@ With this repository checked out next to the service, add a `[patch]` section to
 secrets-rs = { path = "../libs/crates/secrets-rs" }
 auth-rs = { path = "../libs/crates/auth-rs" }
 web-rs = { path = "../libs/crates/web-rs" }
+config-rs = { path = "../libs/crates/config-rs" }
 git-rs = { path = "../libs/crates/git-rs" }
 http-rs = { path = "../libs/crates/http-rs" }
 ```
@@ -100,6 +104,8 @@ New code goes in the crate whose job it is, with its tests beside it.
 - **A new way to sign in:** a `DirectoryPort` adapter, or a new use case beside `login.rs`, in
   `auth-rs`; a new way to authenticate a request belongs in its `http` module.
 - **How any route answers on the web:** `web-rs`. What a service's routes do stays in the service.
+- **Anything about the configuration folder:** `config-rs`. The sections, their items and the checks
+  between them stay in the service.
 - **Something git can do with a checkout:** an operation of `GitPort` in `git-rs`.
 - **A new way to authenticate, sign or carry a request:** `http-rs`. What a request is about stays in
   the service, as the roots its templates may name.
@@ -119,7 +125,8 @@ Every line of the crates runs in a test, and the `test` check fails a pull reque
 | `#[cfg(test)] mod tests` at the bottom of a file in `src/` | Unit tests of that file, including its private functions |
 | `secrets-rs/tests/vault_test.rs` | The Vault adapter against a fake Vault: a few axum routes on `127.0.0.1` |
 | `auth-rs/tests/ldap_directory_test.rs` | The LDAP adapter against a fake directory that speaks just enough LDAP |
-| `web-rs/tests/` | A real router over a temporary UI build, an OpenAPI document, config directories and a log subscriber |
+| `web-rs/tests/` | A real router over a temporary UI build, an OpenAPI document and a log subscriber |
+| `config-rs/tests/` | Real configuration directories, and a small service that mounts the seven routes |
 | `git-rs/tests/cli_test.rs` | `CliGit` against real repositories in temporary directories, over `file://` |
 | `git-rs/tests/no_git_test.rs`, `no_tar_test.rs` | What every operation answers without `git`, or without `tar`, on `PATH` |
 | `http-rs/tests/send_test.rs` | A request from its YAML to a real server on `127.0.0.1`, with a job to wait for |

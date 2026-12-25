@@ -25,8 +25,8 @@ loads, and sent with its authentication, signature, retries and transport.
 A service names a release tag of this repository in its `Cargo.toml`, with the same tag for every crate.
 
 ```toml
-http-rs = { git = "https://github.com/OpusProjects/libs", tag = "vX.Y.Z" }
-secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "vX.Y.Z" }
+http-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
+secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
 ```
 
 Both lines name the same tag: the engine reads credentials through `secrets-rs`'s `SecretsPort`, and

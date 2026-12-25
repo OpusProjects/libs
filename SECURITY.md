@@ -55,6 +55,9 @@ a fix ships, the advisory is published and credited unless you prefer otherwise.
   page, so a client cannot mistake an HTML page for an answer; the UI's files are read-only.
 - **Audit events** name who acted (the API key's label), what they did and how it ended, with the
   request id that joins them to the access log.
+- **The configuration folder over HTTP** is off unless a service enables it, and only an admin may use it,
+  reads included. A reload that would leave a protected API with no keys is refused, and a revoked key's
+  browser sessions end with it.
 - **Credentials never reach a command line.** A token or a username and password travel as an
   `http.extraHeader` set through `GIT_CONFIG_*` environment variables, and an SSH key path through
   `GIT_SSH_COMMAND`, because a process's arguments are readable by every user in `/proc`.

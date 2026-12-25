@@ -5,40 +5,8 @@ use std::time::SystemTime;
 
 use sha2::{Digest, Sha256};
 
-use super::files::{REQUIRED_CONFIG_FILE, config_files};
-
-// Loading fails in two shapes — a file that does not parse (one error, and
-// nothing after it is knowable) and a directory that parses but does not hang
-// together (as many errors as there are broken references). Both arrive here,
-// so a caller that wants the list gets the list and a caller that wants a
-// message gets a message.
-#[derive(Debug)]
-pub struct ConfigErrors {
-    pub errors: Vec<String>,
-}
-
-impl ConfigErrors {
-    pub fn new(errors: Vec<String>) -> Self {
-        Self { errors }
-    }
-
-    pub fn single(message: String) -> Self {
-        Self {
-            errors: vec![message],
-        }
-    }
-}
-
-impl std::fmt::Display for ConfigErrors {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self.errors.as_slice() {
-            [one] => write!(f, "{}", one),
-            many => write!(f, "Configuration errors:\n  - {}", many.join("\n  - ")),
-        }
-    }
-}
-
-impl std::error::Error for ConfigErrors {}
+use crate::errors::ConfigErrors;
+use crate::files::{REQUIRED_CONFIG_FILE, config_files};
 
 // The configuration directory as something the application can read, propose
 // changes to, and commit — rather than as a directory the process happens to

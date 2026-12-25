@@ -55,7 +55,8 @@ These crates are libraries that services build on; six rules keep them that way:
 2. **Configuration stays strict.** Every struct a service deserializes from YAML carries
    `deny_unknown_fields`, as the services' own do: a typo fails the load naming the key.
 3. **The web layer, not the API.** What belongs in `web-rs` is how any route answers on the web:
-   its errors, its events, its UI, its help.
+   its errors, its events, its UI, its help. Everything about the configuration folder, its routes
+   included, belongs in `config-rs`.
 4. **No secret on a command line.** Credentials travel in environment variables; anything git
    prints is passed through `redact_userinfo` before it leaves as an error.
 5. **What comes from outside is checked before git sees it.** A revision is a commit id (hex,
@@ -63,7 +64,8 @@ These crates are libraries that services build on; six rules keep them that way:
 6. **A change here is a change in every service that pins it.** Before merging, build them
    against your branch (see [docs/development.md](docs/development.md#working-on-a-service-against-a-local-copy)).
 
-`web-rs` depends on `auth-rs`, and `auth-rs` and `http-rs` on `secrets-rs`, never the reverse.
+`config-rs` depends on `web-rs` and `auth-rs`, `web-rs` on `auth-rs`, and `auth-rs` and `http-rs` on
+`secrets-rs`, never the reverse.
 
 ## Code comments
 
