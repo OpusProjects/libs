@@ -9,10 +9,12 @@ use utoipa::ToSchema;
 
 use auth_rs::http::AuthContext;
 
-use super::files::{REQUIRED_CONFIG_FILE, is_config_path};
-use super::store::{ConfigChange, ConfigErrors, ConfigFileStat, ConfigStore, directory_etag};
-use crate::audit;
-use crate::error::ApiError;
+use web_rs::{ApiError, audit};
+
+use crate::errors::ConfigErrors;
+use crate::files::{REQUIRED_CONFIG_FILE, is_config_path};
+use crate::reload::Pending;
+use crate::store::{ConfigChange, ConfigFileStat, ConfigStore, directory_etag};
 
 // The configuration directory, over HTTP.
 //
@@ -31,8 +33,20 @@ use crate::error::ApiError;
 // What is the service's own reaches this module through `ConfigHost`: what
 // its configuration counts (the summary), what a reload does to the running
 // process, and which API keys a configuration would leave in force. The
-// functions below are the logic of each route; a service mounts them from its
-// own handlers, which carry the OpenAPI annotations naming its own types.
+// functions below are the logic of each route; the handlers a service mounts,
+// whose OpenAPI annotations name its own types, are written by the
+// `config_handlers!` macro (see handlers.rs).
+
+// ---------------------------------------------------------------- the switch
+
+// The `config_api:` section of config.yaml. OFF by default: turning it on means
+// an admin key can rewrite every file the loader reads, the API keys included.
+#[derive(Deserialize, Debug, Default, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ConfigApiConfig {
+    #[serde(default)]
+    pub enabled: bool,
+}
 
 // ---------------------------------------------------------------- wire types
 
@@ -73,18 +87,6 @@ pub struct ConfigInventory {
     /// and that no reload can adopt
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub restart_required: Vec<String>,
-}
-
-// What changed in one section of the configuration, by item name. A service's
-// reload report has one of these per section it reloads.
-#[derive(Serialize, ToSchema)]
-pub struct DeltaInfo {
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub added: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub removed: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub changed: Vec<String>,
 }
 
 // Generic over the service's summary (`S`, what its configuration counts) and
@@ -150,15 +152,6 @@ pub struct ReloadQuery {
 }
 
 // ------------------------------------------------------------- the service
-
-// Whether a configuration differs from what the process is running.
-#[derive(Debug, Default, Clone, PartialEq)]
-pub struct Pending {
-    // Anything at all would change with a reload
-    pub changed: bool,
-    // config.yaml keys that differ and that no reload can adopt
-    pub restart_required: Vec<String>,
-}
 
 // Which counter a config route is counting, for the service's own metrics.
 #[derive(Debug, Clone, Copy, PartialEq)]

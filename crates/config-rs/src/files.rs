@@ -5,6 +5,11 @@
 use std::fs;
 use std::path::Path;
 
+use serde::de::DeserializeOwned;
+
+use crate::errors::ConfigErrors;
+use crate::yaml;
+
 // The one file a configuration cannot start without; every other file is an
 // item file that is there or not.
 pub const REQUIRED_CONFIG_FILE: &str = "config.yaml";
@@ -85,6 +90,42 @@ pub fn is_safe_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
+// config.yaml, into the service's own struct for it. The one file that must be
+// there: without the server's settings there is nothing to start. The error
+// names the file, as every other error of a load does.
+pub fn read_config_yaml<T: DeserializeOwned>(dir: &Path) -> Result<T, ConfigErrors> {
+    yaml::read_typed(&dir.join(REQUIRED_CONFIG_FILE))
+        .map_err(|e| ConfigErrors::single(format!("{REQUIRED_CONFIG_FILE}: {e}")))
+}
+
+// One item file as found: its path inside the directory, and its text or the
+// error that says why there is none (already naming the file).
+pub type ItemFile = (String, Result<String, String>);
+
+// Every file but config.yaml, in load order, with its contents. A file that
+// cannot be read, or whose path the config API could not name, is an entry
+// with an error rather than the end of the reading: a push with three problems
+// in three files should hear of all three. The outer error is a directory that
+// cannot be listed at all.
+pub fn read_item_files(dir: &Path) -> Result<Vec<ItemFile>, ConfigErrors> {
+    let names = config_files(dir).map_err(ConfigErrors::single)?;
+    Ok(names
+        .into_iter()
+        .filter(|name| name != REQUIRED_CONFIG_FILE)
+        .map(|name| {
+            let text = if is_config_path(&name) {
+                fs::read_to_string(dir.join(&name)).map_err(|e| format!("{name}: {e}"))
+            } else {
+                Err(format!(
+                    "{name}: rename it — configuration paths may only use letters, digits, \
+                     '-', '_' and '.', in segments that do not start with a dot"
+                ))
+            };
+            (name, text)
+        })
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -151,5 +192,42 @@ mod tests {
         std::os::unix::fs::symlink(dir.path(), dir.path().join("loop")).unwrap();
         let err = config_files(dir.path()).unwrap_err();
         assert!(err.contains("nested more than"), "{err}");
+    }
+
+    #[test]
+    fn config_yaml_errors_name_the_file() {
+        #[derive(serde::Deserialize, Debug)]
+        struct Server {
+            port: u16,
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let err = read_config_yaml::<Server>(dir.path()).unwrap_err();
+        assert!(err.errors[0].starts_with("config.yaml: "), "{err}");
+
+        fs::write(dir.path().join("config.yaml"), "port: 1\n").unwrap();
+        assert_eq!(read_config_yaml::<Server>(dir.path()).unwrap().port, 1);
+    }
+
+    #[test]
+    fn item_files_come_in_order_each_with_its_text_or_its_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::write(root.join("config.yaml"), "").unwrap();
+        fs::write(root.join("a b.yaml"), "").unwrap();
+        fs::write(root.join("bytes.yaml"), [0xff, 0xfe]).unwrap();
+        fs::write(root.join("good.yaml"), "x: 1\n").unwrap();
+
+        let files = read_item_files(root).unwrap();
+        let names: Vec<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(names, ["a b.yaml", "bytes.yaml", "good.yaml"]);
+        let error = files[0].1.as_ref().unwrap_err();
+        assert!(error.starts_with("a b.yaml: rename it"), "{error}");
+        let error = files[1].1.as_ref().unwrap_err();
+        assert!(error.starts_with("bytes.yaml: "), "{error}");
+        assert_eq!(files[2].1.as_deref(), Ok("x: 1\n"));
+
+        // A directory that cannot be listed is one error for the whole load
+        std::os::unix::fs::symlink(root, root.join("loop")).unwrap();
+        assert!(read_item_files(root).is_err());
     }
 }

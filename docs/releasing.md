@@ -31,7 +31,7 @@ feature PR ──squash──▶ main ──▶ release-please updates the open 
 2. After each merge, the **Release** workflow (`.github/workflows/release.yml`)
    runs release-please. It keeps **one** pull request open, titled
    `chore: release vX.Y.Z`, that bumps the workspace version in `Cargo.toml`
-   and the four crates in `Cargo.lock`, adds the
+   and every crate in `Cargo.lock`, adds the
    section for that version at the top of `CHANGELOG.md`, and updates
    `.release-please-manifest.json`.
 3. That open pull request is the "unreleased" list: its diff shows exactly what

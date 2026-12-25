@@ -7,17 +7,18 @@
 The libraries our web services share, written in Rust.
 
 Libs holds what several services need and none should own: reading a credential, signing a person
-in, answering on the web, and keeping a git checkout up to date. A fix lands in every service that
-uses it at once instead of being copied from one to the next.
+in, answering on the web, looking after a configuration folder, and keeping a git checkout up to
+date. A fix lands in every service that uses it at once instead of being copied from one to the next.
 
-Four crates in one workspace, released together under one tag. A service depends on the ones it
+Five crates in one workspace, released together under one tag. A service depends on the ones it
 needs, and compiles nothing of the others.
 
 | Crate | What it does |
 |---|---|
 | `secrets-rs` | Resolves credentials from environment variables, JSON files or HashiCorp Vault |
 | `auth-rs` | Signs people in with a directory account or an API key, and keeps them signed in |
-| `web-rs` | The web layer of a REST API: errors, audit events, the UI, browsable pages, configuration |
+| `web-rs` | The web layer of a REST API: errors, audit events, the UI, browsable pages, the sign-in form |
+| `config-rs` | The configuration folder: reads it strictly, writes it safely, reloads it and serves it |
 | `git-rs` | Keeps a local checkout of a repository up to date and reads from it |
 
 ---
@@ -32,6 +33,7 @@ needs, and compiles nothing of the others.
 - **One error shape**: every failure is a status and `{"error": "..."}`, never an empty body
 - **Audit events**: who did what to which resource and how it ended, under the `audit` target
 - **The web UI on the API's address**: served behind sign-in, with an API miss never the app
+- **Strict configuration**: a typo fails the load, and one run reports every problem with its file
 - **Config over HTTP**: read, write, validate and reload the configuration directory, admin-only
 - **Browsable API**: a browser gets a page for any JSON route, with help, links and actions
 - **Git checkouts**: clone or pull in one call, what a pull brought, and folders at older commits
@@ -46,7 +48,8 @@ needs, and compiles nothing of the others.
 |---|---|
 | [Secrets](docs/secrets.md) | `secrets-rs`: credentials, the backends, `build_chain` and caching |
 | [Auth](docs/auth.md) | `auth-rs`: LDAP, access rules, the login, API keys, sessions |
-| [Web](docs/web.md) | `web-rs`: errors, audit events, the web UI, route help, the configuration API, pages |
+| [Web](docs/web.md) | `web-rs`: errors, audit events, the web UI, route help, pages and the sign-in form |
+| [Config](docs/config.md) | `config-rs`: the folder, loading it, YAML, what a reload changed, the configuration API |
 | [Git](docs/git.md) | `git-rs`: `GitPort`, `CliGit`, credentials, each operation, redacting addresses |
 | [Development](docs/development.md) | The workspace, the CI gates, the tests, and using a local copy in a service |
 | [Releasing](docs/releasing.md) | How release-please cuts a version, and how a service moves to it |
