@@ -1,15 +1,22 @@
 // The sign-in form and its routes, with a test service: one API key, and a
 // directory whose answer each test picks.
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use auth_rs::http::{ApiKeyRegistry, Permission, ResolvedApiKey, SessionKind, SessionStore};
+use auth_rs::http::{
+    ApiKeyRegistry, ApiKeys, EXPIRES_IN_HEADER, Permission, ResolvedApiKey, SessionKind,
+    SessionStore, Sessions, require_api_key,
+};
 use auth_rs::login::LoginError;
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::Router;
+use axum::body::Body;
+use axum::http::{HeaderMap, HeaderValue, Request, StatusCode, header};
 use axum::response::Response;
+use axum::routing::post;
 use serde_json::json;
-use web_rs::login::{LoginForm, SessionTtl, SignIn, login_form, login_submit, logout};
-use web_rs::{Site, Spec};
+use tower::ServiceExt;
+use web_rs::login::{LoginForm, SessionTtl, SignIn, extend, login_form, login_submit, logout};
+use web_rs::{ApiError, Site, Spec};
 
 #[derive(Clone, Debug, PartialEq)]
 enum Perm {
@@ -404,4 +411,111 @@ async fn a_refused_key_reopens_on_the_key_form() {
     .await;
     let html = body(response).await;
     assert!(html.contains(r#"id="mode-key" checked"#), "{html}");
+}
+
+fn session_cookie(token: &str) -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::COOKIE,
+        HeaderValue::from_str(&format!("test_theme=nord; test_session={token}")).unwrap(),
+    );
+    headers
+}
+
+// Signs in with the key, and answers the cookie the browser was given.
+async fn signed_in(sessions: &SessionStore<Perm>) -> String {
+    let form = form(Some("s3cret"), None, None, "chal");
+    let response = submit(&Directory(None), &keys(true), sessions, form).await;
+    response.headers()[header::SET_COOKIE]
+        .to_str()
+        .unwrap()
+        .to_string()
+}
+
+fn token_of(cookie: &str) -> &str {
+    let (pair, _) = cookie.split_once(';').unwrap();
+    pair.trim_start_matches("test_session=")
+}
+
+#[tokio::test]
+async fn extending_a_session_renews_its_cookie() {
+    let sessions = SessionStore::new();
+    let cookie = signed_in(&sessions).await;
+
+    let response = extend(site(), &sessions, &session_cookie(token_of(&cookie)));
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_eq!(response.headers()[EXPIRES_IN_HEADER], "60");
+    // The very cookie of the sign-in: same token, same attributes, and the
+    // whole minute again
+    assert_eq!(response.headers()[header::SET_COOKIE], cookie.as_str());
+    assert!(sessions.get(token_of(&cookie)).is_some());
+}
+
+#[tokio::test]
+async fn there_is_nothing_to_extend_without_a_live_session() {
+    let sessions = SessionStore::new();
+    let over = sessions.create(
+        "k".into(),
+        SessionKind::ApiKey,
+        Some("k".into()),
+        Perm::Admin,
+        Duration::ZERO,
+    );
+    for headers in [
+        HeaderMap::new(),
+        challenged("x"),
+        session_cookie("unknown"),
+        session_cookie(&over.token),
+    ] {
+        let response = extend(site(), &sessions, &headers);
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(!response.headers().contains_key(header::SET_COOKIE));
+        assert!(!response.headers().contains_key(EXPIRES_IN_HEADER));
+        assert!(body(response).await.contains("sign in again"));
+    }
+}
+
+// The route as a service mounts it, behind the key middleware: the session
+// cookie alone is not enough, since a browser sends it on its own.
+#[tokio::test]
+async fn extending_needs_the_csrf_token() {
+    let sessions = Arc::new(SessionStore::new());
+    let cookie = signed_in(&sessions).await;
+    let token = token_of(&cookie);
+    let csrf = sessions.get(token).unwrap().csrf;
+
+    let store = Arc::clone(&sessions);
+    let handler = move |headers: HeaderMap| async move { extend(site(), &store, &headers) };
+    let app = Router::new()
+        .route("/api/v1/session/extend", post(handler))
+        .layer(axum::middleware::from_fn(|request, next| async move {
+            require_api_key::<Perm>("test_session", request, next)
+                .await
+                .map_err(ApiError::from)
+        }))
+        .layer(axum::Extension(ApiKeys::new(Arc::new(keys(true)))))
+        .layer(axum::Extension(Sessions::new(sessions)));
+    let request = || {
+        Request::post("/api/v1/session/extend")
+            .header(header::COOKIE, format!("test_session={token}"))
+    };
+
+    let refused = request().body(Body::empty()).unwrap();
+    let response = app.clone().oneshot(refused).await.unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    assert!(!response.headers().contains_key(header::SET_COOKIE));
+
+    let accepted = request()
+        .header("x-csrf-token", csrf)
+        .body(Body::empty())
+        .unwrap();
+    let response = app.oneshot(accepted).await.unwrap();
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    // Once, and the value the extension gave
+    let left: Vec<_> = response
+        .headers()
+        .get_all(EXPIRES_IN_HEADER)
+        .iter()
+        .collect();
+    assert_eq!(left, ["60"]);
 }

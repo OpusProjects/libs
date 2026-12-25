@@ -20,8 +20,8 @@ pub use auth::{
     match_token, presented_token, require_api_key,
 };
 pub use session::{
-    Authenticated, FormControls, Issued, SessionKind, SessionStore, Sessions, cookie_value,
-    csrf_matches, form_action, new_token,
+    Authenticated, EXPIRES_IN_HEADER, FormControls, Issued, LONGEST_SESSION, SessionKind,
+    SessionStore, Sessions, cookie_value, csrf_matches, form_action, new_token,
 };
 
 // What a service's permissions type must offer this module: a value to clone
