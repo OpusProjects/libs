@@ -1,0 +1,38 @@
+[package]
+name = "config-rs"
+description = "The configuration folder of a REST API service: its YAML read strictly, its files listed, checked and written atomically, what a reload changed, and the routes that serve it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+# Consumed by git tag from the services that use it — never published to
+# crates.io
+publish = false
+
+[dependencies]
+axum.workspace = true
+# A file's modification time as RFC 3339, in the config API's listing.
+# Only UTC is ever formatted, so none of the time zone database features.
+jiff = { version = "1.0", default-features = false, features = ["std"] }
+serde.workspace = true
+# The YAML reader, and the parser underneath it for values of unknown shape
+serde-saphyr.workspace = true
+# Items are held as JSON values between the YAML and the service's own types
+serde_json.workspace = true
+# Content hashes: a config file's ETag, and the directory's
+sha2 = "0.11"
+# The same major as the services: the wire types' schemas are part of their
+# OpenAPI documents, and a schema only fits the utoipa it was derived for.
+utoipa.workspace = true
+# Who a caller is, the API keys a reload replaces and the sessions it ends
+auth-rs.workspace = true
+# The error every route answers with, and the audit events
+web-rs.workspace = true
+
+# [dev-dependencies] = compiled only for tests
+[dev-dependencies]
+tempfile.workspace = true
+tokio.workspace = true
+tower.workspace = true
