@@ -25,7 +25,8 @@ crates/
 ├── config-rs/src/            # yaml, files, items, errors, store, reload, keys, api, handlers
 ├── git-rs/src/               # port, cli, redact
 ├── http-rs/src/              # spec, template, engine, port, client
-└── webhooks-rs/src/          # webhook, topic, message, dispatcher, delivery, listing
+├── webhooks-rs/src/          # webhook, topic, message, dispatcher, delivery, listing
+└── logs-rs/src/              # one file: the format and the start of the log
 docs/                         # this documentation, one page per crate
 release-please-config.json    # release-please: version files, changelog sections
 .release-please-manifest.json # the last released version
@@ -34,8 +35,8 @@ release-please-config.json    # release-please: version files, changelog section
 `config-rs` depends on `web-rs` (its errors and audit events) and on `auth-rs` (who a caller is, the
 API keys a reload swaps), `web-rs` on `auth-rs`, and `auth-rs` on `secrets-rs` (the LDAP bind
 credential), never the reverse. `http-rs` depends on `secrets-rs` too, for the credentials a request
-reads, and `webhooks-rs` on both. `git-rs` depends on none of them. A service that only needs
-secrets or git depends on that crate alone.
+reads, and `webhooks-rs` on both. `git-rs` and `logs-rs` depend on none of them.
+A service that only needs secrets, git or the log depends on that crate alone.
 
 ---
 
@@ -59,13 +60,14 @@ than their pinned toolchain must fail here, not in their builds.
 A service names a release tag of this repository in its `Cargo.toml`, one line per crate it uses.
 
 ```toml
-secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
-auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
-web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
-config-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
-git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
-http-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
-webhooks-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.5.0" }
+secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+config-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+http-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+webhooks-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+logs-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
 ```
 
 Every line names the same tag: the crates are released together, and two releases of a crate are two
@@ -90,6 +92,7 @@ config-rs = { path = "../libs/crates/config-rs" }
 git-rs = { path = "../libs/crates/git-rs" }
 http-rs = { path = "../libs/crates/http-rs" }
 webhooks-rs = { path = "../libs/crates/webhooks-rs" }
+logs-rs = { path = "../libs/crates/logs-rs" }
 ```
 
 Then run the service's own gates (`cargo clippy --all-targets -- -D warnings` and `cargo test`):
@@ -114,6 +117,7 @@ New code goes in the crate whose job it is, with its tests beside it.
   the service, as the roots its templates may name.
 - **How a webhook is described, queued or listed:** `webhooks-rs`. Which events exist, and when one
   happens, stays in the service, behind the `Topic` trait.
+- **How the log is written:** `logs-rs`. What is logged, and when, stays where it happens.
 - **Something new that two services need:** a crate of its own under `crates/`, with a page in `docs/`.
 - **Anything one service needs and the others do not:** in that service, not here.
 
@@ -136,6 +140,7 @@ Every line of the crates runs in a test, and the `test` check fails a pull reque
 | `git-rs/tests/no_git_test.rs`, `no_tar_test.rs` | What every operation answers without `git`, or without `tar`, on `PATH` |
 | `http-rs/tests/send_test.rs` | A request from its YAML to a real server on `127.0.0.1`, with a job to wait for |
 | `webhooks-rs/tests/` | A small service's events through the dispatcher, on tokio's virtual time, and its metrics |
+| `logs-rs/tests/` | The lines of each format read back, and `init` in a process of its own |
 
 The suite needs the `git` binary, and no directory, Vault or network. The two `no_*` files are their
 own test binaries because each changes `PATH` for the whole process. Test code under `tests/` is not
