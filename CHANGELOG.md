@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.6.0](https://github.com/OpusProjects/libs/compare/v0.5.0...v0.6.0) (2026-12-27)
+
+
+### Added
+
+* add logs-rs, which writes the log as text or as JSON ([#14](https://github.com/OpusProjects/libs/issues/14)) ([c34583c](https://github.com/OpusProjects/libs/commit/c34583cadc9872dce6f9902de464f6fc81f0bcba))
+
 ## [0.5.0](https://github.com/OpusProjects/libs/compare/v0.4.0...v0.5.0) (2026-12-25)
 
 
