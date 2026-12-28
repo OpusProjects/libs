@@ -157,6 +157,9 @@ A request goes through the layers in this order, and its response comes back thr
 7. The body limit of the moment. A larger body is a 413 that names `server.max_body_bytes`.
 8. For `api` only: the browsable pages, the forms of a browser, and the API key or session.
 
+With `browser`, a signed-in browser's form that deletes becomes a DELETE before all of them, since the
+route is picked by the method.
+
 `LiveSettings` is asked on every request, so a reload changes both settings without a new router.
 
 ---

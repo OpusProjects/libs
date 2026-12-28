@@ -1,5 +1,6 @@
 // A small service put together by App: what a client sees around its routes, and
 // in which order the layers act.
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -8,7 +9,7 @@ use auth_rs::http::{
 };
 use auth_rs::login::LoginError;
 use axum::body::{Body, Bytes};
-use axum::extract::{Request, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::Response;
@@ -66,6 +67,13 @@ async fn items() -> Json<Vec<String>> {
     Json(vec!["the same name again and again".to_string(); 50])
 }
 
+async fn remove(Path(id): Path<String>, Query(query): Query<HashMap<String, String>>) -> String {
+    format!(
+        "deleted {id} {}",
+        query.get("group").map_or("", String::as_str)
+    )
+}
+
 #[derive(OpenApi)]
 #[openapi(info(title = "a service"), paths(items))]
 struct ApiDoc;
@@ -114,6 +122,14 @@ fn app(service: &Arc<Service>, browser: Option<BrowserUi>) -> Router {
         api: Router::new()
             .route("/api/v1/items", get(items))
             .route("/api/v1/echo", post(|body: Bytes| async move { body }))
+            .route(
+                "/api/v1/items/{id}",
+                get(|| async { "an item" }).delete(remove),
+            )
+            .route(
+                "/api/v1/jobs/{id}",
+                post(|| async { "started" }).delete(remove),
+            )
             .route(
                 "/api/v1/whoami",
                 get(
@@ -247,6 +263,53 @@ async fn a_browser_without_a_session_gets_a_page_and_not_json() {
     let refused = ask(&app, "GET", "/api/v1/items", &[PAGE], "").await;
     assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
     assert!(header_of(&refused, "content-type").starts_with("text/html"));
+}
+
+// The cookie and the CSRF token of a browser that signed in.
+async fn signed_in(app: &Router) -> (String, String) {
+    let form = ask(app, "GET", "/api/v1/login", &[], "").await;
+    let challenge = cookie_of(&form, "svc_login");
+    let cookie = format!("svc_login={challenge}");
+    let body = format!("key=k3y&_csrf={challenge}");
+    let headers = [FORM, ("cookie", cookie.as_str())];
+    let signed_in = ask(app, "POST", "/api/v1/login", &headers, &body).await;
+    let session = format!("svc_session={}", cookie_of(&signed_in, "svc_session"));
+    let signed = [("cookie", session.as_str())];
+    let who = ask(app, "GET", "/api/v1/whoami", &signed, "").await;
+    let csrf = &who.extensions().get::<BrowserIdentity>().unwrap().csrf;
+    let csrf = csrf.clone();
+    (session, csrf)
+}
+
+// The page of an item has a button that deletes it. A browser sends it as a
+// POST, and the route is chosen by the method that it stands for.
+#[tokio::test]
+async fn a_form_reaches_the_route_that_deletes() {
+    let app = app(&service(), browser(None));
+    let (session, csrf) = signed_in(&app).await;
+    let headers = [FORM, ("cookie", session.as_str())];
+    let delete = format!("_csrf={csrf}&_method=DELETE&group=a%20b");
+
+    // Without a POST of its own, and with one that must not run instead
+    for path in ["/api/v1/items/7", "/api/v1/jobs/7"] {
+        let deleted = ask(&app, "POST", path, &headers, &delete).await;
+        assert_eq!(deleted.status(), StatusCode::OK, "{path}");
+        assert_eq!(text(deleted).await, "deleted 7 a b", "{path}");
+    }
+    let started = format!("_csrf={csrf}");
+    let started = ask(&app, "POST", "/api/v1/jobs/7", &headers, &started).await;
+    assert_eq!(text(started).await, "started");
+
+    // It is let in by the same rules as any other request
+    let forged = "_csrf=wrong&_method=DELETE";
+    let refused = ask(&app, "POST", "/api/v1/items/7", &headers, forged).await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    // Only for a browser that signed in: a client with a key has a real DELETE
+    let client = ask(&app, "POST", "/api/v1/items/7", &[FORM, KEY], &delete).await;
+    assert_eq!(client.status(), StatusCode::METHOD_NOT_ALLOWED);
+    let too_long = "x".repeat(9000);
+    let refused = ask(&app, "POST", "/api/v1/jobs/7", &headers, &too_long).await;
+    assert_eq!(refused.status(), StatusCode::PAYLOAD_TOO_LARGE);
 }
 
 #[tokio::test]

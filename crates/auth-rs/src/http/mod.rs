@@ -24,7 +24,7 @@ pub use auth::{
 pub use keys::{DeclaredApiKey, ldap_requires_keys, resolve_api_keys};
 pub use session::{
     Authenticated, EXPIRES_IN_HEADER, FormControls, Issued, LONGEST_SESSION, SessionKind,
-    SessionStore, Sessions, cookie_value, csrf_matches, form_action, new_token,
+    SessionStore, Sessions, cookie_value, csrf_matches, form_action, form_method, new_token,
 };
 
 // What a service's permissions type must offer this module: a value to clone

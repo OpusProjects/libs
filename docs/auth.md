@@ -33,7 +33,7 @@ A port, its LDAP adapter, the configuration block and the use case that joins th
 | `role` | `ApiKeyRole`: `admin` or `restricted`, for a key and for an access rule |
 | `http::keys` | `DeclaredApiKey<P>`, `resolve_api_keys`, `ldap_requires_keys` |
 | `http::auth` | `ResolvedApiKey<P>`, `ApiKeyRegistry<P>`, `require_api_key`, `AuthContext<P>`, `Rejection` |
-| `http::session` | `SessionStore<P>`, `SessionKind`, `EXPIRES_IN_HEADER`, `LONGEST_SESSION`, `form_action`, `csrf_matches`, `cookie_value`, `new_token` |
+| `http::session` | `SessionStore<P>`, `SessionKind`, `EXPIRES_IN_HEADER`, `LONGEST_SESSION`, `form_action`, `form_method`, `csrf_matches`, `cookie_value`, `new_token` |
 | `http` | The `Permission` trait each service's permissions type implements |
 
 The bind credential is resolved through a `secrets_rs::SecretsPort`, like any other credential.
@@ -211,9 +211,11 @@ lifetime when that is longer: what a sign-in granted is decided at the sign-in, 
 has to end. One that is over is never brought back. The route for it is
 [`login::extend`](web.md#the-sign-in-form), which renews the browser's cookie too.
 
-`form_action` makes an HTML form usable against the API: it lifts `_csrf` out of the body for the
-middleware, moves the other fields to the query, and turns `_method=DELETE` into a DELETE, but only
-for a request that carries the session cookie, so a cross-site form cannot reach a DELETE route.
+Two functions make an HTML form usable against the API. `form_action`, a layer of the routes, lifts
+`_csrf` out of the body for the middleware and moves the other fields to the query. `form_method`
+turns `_method=DELETE` into a DELETE, but only for a request that carries the session cookie, so a
+cross-site form cannot reach a DELETE route. It goes around the whole router: a layer runs once the
+route is picked, when it is too late to change the method. [`router::App`](web.md#the-router) mounts both.
 
 ---
 
