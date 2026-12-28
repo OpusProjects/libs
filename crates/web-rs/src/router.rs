@@ -152,7 +152,7 @@ impl<S: LiveSettings, P: Permission> App<S, P> {
 
         // Each layer added wraps the ones before it, so the last one is the
         // first to see a request.
-        router
+        let router = router
             .layer(middleware::from_fn_with_state(
                 Arc::clone(&state),
                 body_limit::<S>,
@@ -178,7 +178,21 @@ impl<S: LiveSettings, P: Permission> App<S, P> {
             // Outermost: the id is there before anything can log it. One sent
             // by the client is kept (the layer only fills the header when it is
             // absent), so a caller can follow our lines in its own trace.
-            .layer(SetRequestIdLayer::x_request_id(CounterRequestId::default()))
+            .layer(SetRequestIdLayer::x_request_id(CounterRequestId::default()));
+
+        // The form of a page that deletes becomes a DELETE. Around the router
+        // and not a layer of it: those run once the route is picked, by the
+        // method the request came with.
+        if self.browser.is_none() {
+            return router;
+        }
+        Router::new().fallback_service(tower::service_fn(move |request: Request| {
+            let router = router.clone();
+            async move {
+                let request = auth_rs::http::form_method(site.session_cookie, request).await;
+                router.oneshot(request).await
+            }
+        }))
     }
 }
 
@@ -211,13 +225,9 @@ fn guard<S: Send + Sync + 'static, P: Permission>(
         return api;
     };
     api.layer(sessions)
-        // Outside the key middleware: it lifts a browser form's CSRF token and
-        // _method out of the body before the key middleware needs them.
-        .layer(middleware::from_fn(
-            move |request: Request, next: Next| async move {
-                auth_rs::http::form_action(site.session_cookie, request, next).await
-            },
-        ))
+        // Outside the key middleware: it lifts a browser form's CSRF token out
+        // of the body before the key middleware needs it.
+        .layer(middleware::from_fn(auth_rs::http::form_action))
         // Outside the key middleware too, so a browser that has not signed in
         // gets a page saying so and not a JSON body it shows as raw text.
         .layer(middleware::from_fn_with_state(

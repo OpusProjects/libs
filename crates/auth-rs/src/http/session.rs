@@ -1,5 +1,6 @@
-use axum::body::Body;
+use axum::body::{Body, HttpBody};
 use axum::extract::Request;
+use axum::http::request::Parts;
 use axum::http::{Method, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -285,16 +286,15 @@ pub struct FormControls {
 
 // Browser forms, translated into what the API already speaks.
 //
-// Two jobs, both of which exist because an HTML form is a poor HTTP client:
+// Three jobs, all of which exist because an HTML form is a poor HTTP client:
 //
 //   - It can only send GET and POST. The DELETE routes are reached with a POST
-//     carrying `_method=DELETE`, translated here and NOWHERE else — the JSON
-//     API keeps its real verbs, and a JSON client never goes through this path
-//     because it does not post urlencoded bodies.
+//     carrying `_method=DELETE`, translated by form_method and NOWHERE else —
+//     the JSON API keeps its real verbs, and a JSON client never goes through
+//     this path because it does not post urlencoded bodies.
 //   - It cannot set a header, so its CSRF token travels in the body. Lifting it
 //     out here keeps the auth middleware from having to parse bodies, which is
 //     not its job and would make it the one place that buffers a request.
-//
 //   - Its real fields (`host`, `group`, …) are what the operator typed, and the
 //     handlers read those from the QUERY. They are moved there, because a form
 //     cannot put them in a URL by itself once it is POSTing.
@@ -304,25 +304,24 @@ pub struct FormControls {
 // lifted out there is nothing left to carry. A JSON client never passes
 // through here — it does not post this content-type.
 //
-// `cookie` is the service's session cookie name. A service mounts this through
-// a two-line wrapper that passes its own, since `middleware::from_fn` takes a
-// function of the request and `next` only.
-pub async fn form_action(cookie: &str, request: Request, next: Next) -> Response {
-    let is_form = request.method() == Method::POST
-        && request
-            .headers()
-            .get(header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|ct| ct.starts_with("application/x-www-form-urlencoded"));
+// It takes two functions. A router picks the handler by the method, and only
+// then runs the layers around its routes, so a method changed in one of those
+// comes too late: the route has answered 405 by then, or its POST runs in place
+// of its DELETE. form_method therefore goes around the whole router, and
+// form_action in a layer of the routes, for every other form.
 
-    if !is_form {
+// Small by construction: a couple of control fields. A form body larger than
+// this is not one of ours.
+const LONGEST_FORM: usize = 8 * 1024;
+
+// The layer around the routes. It answers for the forms that form_method left
+// alone, which is every one that doesn't delete.
+pub async fn form_action(request: Request, next: Next) -> Response {
+    if !is_form(&request) {
         return next.run(request).await;
     }
-
-    let (mut parts, body) = request.into_parts();
-    // Small by construction: a couple of control fields. A form body larger
-    // than this is not one of ours.
-    let Ok(bytes) = axum::body::to_bytes(body, 8 * 1024).await else {
+    let (parts, body) = request.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, LONGEST_FORM).await else {
         // Say what went wrong. Falling through with an empty body used to
         // reach the auth middleware with no CSRF token and answer 403, which
         // sends whoever hit it looking for a permissions problem that is not
@@ -333,56 +332,110 @@ pub async fn form_action(cookie: &str, request: Request, next: Next) -> Response
         )
             .into_response();
     };
+    next.run(lift_form(parts, &Form::read(&bytes))).await
+}
 
-    let mut csrf = None;
-    let mut method_override = None;
+// What goes around the whole router: the form that deletes becomes a DELETE
+// before a route is picked. `cookie` is the service's session cookie name.
+//
+// Only DELETE, and only for a request that carries a session cookie.
+//
+// The cookie requirement is the important half. Without it, ANY urlencoded
+// POST could become a DELETE — including one from a page on the internet
+// aimed at an instance with no API keys configured, where every caller is
+// admin and no CSRF token is demanded. A browser form cannot otherwise
+// reach a DELETE route at all, so honouring `_method` unconditionally
+// handed the web a write primitive it did not have before. A caller
+// holding an API key loses nothing: it can send a real DELETE.
+//
+// It sees every request of the service, the sign-in form and the webhooks
+// included, so all the others go on exactly as they came, body and all. One
+// that doesn't say how long it is, or is too long to be ours, isn't even read.
+pub async fn form_method(cookie: &str, request: Request) -> Request {
+    let from_a_session = request
+        .headers()
+        .get(header::COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|c| cookie_value(c, cookie).is_some());
+    let short = request
+        .body()
+        .size_hint()
+        .upper()
+        .is_some_and(|length| length <= LONGEST_FORM as u64);
+    if !(from_a_session && short && is_form(&request)) {
+        return request;
+    }
+
+    let (mut parts, body) = request.into_parts();
+    // A connection that breaks here leaves nobody to answer: an empty form is
+    // as good as any.
+    let bytes = axum::body::to_bytes(body, LONGEST_FORM)
+        .await
+        .unwrap_or_default();
+    let form = Form::read(&bytes);
+    if form.method.as_deref() != Some("DELETE") {
+        return Request::from_parts(parts, Body::from(bytes));
+    }
+    parts.method = Method::DELETE;
+    lift_form(parts, &form)
+}
+
+fn is_form(request: &Request) -> bool {
+    request.method() == Method::POST
+        && request
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|ct| ct.starts_with("application/x-www-form-urlencoded"))
+}
+
+// The fields of a form: those that say how to read it, and the rest.
+#[derive(Default)]
+struct Form {
+    csrf: Option<String>,
+    method: Option<String>,
     // Everything that is not a control field is a real parameter the operator
     // typed, and the handlers read those from the QUERY — `?host=`, `?group=`.
     // Moving them there is the whole point of the form: without this, typing a
     // hostname into the Sync field and pressing the button re-gathered the
     // entire source, silently doing far more work than was asked for.
-    let mut passthrough: Vec<String> = Vec::new();
-    for pair in String::from_utf8_lossy(&bytes).split('&') {
-        match pair.split_once('=') {
-            Some(("_csrf", value)) => csrf = Some(value.to_string()),
-            Some(("_method", value)) => method_override = Some(value.to_ascii_uppercase()),
-            // A browser submits every field, empty ones included; an empty
-            // `?host=` is not the same request as no `host` at all.
-            Some((name, value)) if !name.starts_with('_') && !value.is_empty() => {
-                passthrough.push(format!("{name}={value}"));
+    passthrough: Vec<String>,
+}
+
+impl Form {
+    fn read(bytes: &[u8]) -> Self {
+        let mut form = Self::default();
+        for pair in String::from_utf8_lossy(bytes).split('&') {
+            match pair.split_once('=') {
+                Some(("_csrf", value)) => form.csrf = Some(value.to_string()),
+                Some(("_method", value)) => form.method = Some(value.to_ascii_uppercase()),
+                // A browser submits every field, empty ones included; an empty
+                // `?host=` is not the same request as no `host` at all.
+                Some((name, value)) if !name.starts_with('_') && !value.is_empty() => {
+                    form.passthrough.push(format!("{name}={value}"));
+                }
+                _ => {}
             }
-            _ => {}
         }
+        form
     }
+}
 
-    if !passthrough.is_empty() {
-        parts.uri = merge_query(&parts.uri, &passthrough);
+// The request that the form stands for: its fields in the query, its CSRF token
+// beside it, and no body.
+fn lift_form(mut parts: Parts, form: &Form) -> Request {
+    if !form.passthrough.is_empty() {
+        parts.uri = merge_query(&parts.uri, &form.passthrough);
     }
-
-    parts.extensions.insert(FormControls { csrf });
-
-    // Only DELETE, and only for a request that carries a session cookie.
-    //
-    // The cookie requirement is the important half. Without it, ANY urlencoded
-    // POST could become a DELETE — including one from a page on the internet
-    // aimed at an instance with no API keys configured, where every caller is
-    // admin and no CSRF token is demanded. A browser form cannot otherwise
-    // reach a DELETE route at all, so honouring `_method` unconditionally
-    // handed the web a write primitive it did not have before. A caller
-    // holding an API key loses nothing: it can send a real DELETE.
-    let from_a_session = parts
-        .headers
-        .get(header::COOKIE)
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|c| cookie_value(c, cookie).is_some());
-
-    if from_a_session && method_override.as_deref() == Some("DELETE") {
-        parts.method = Method::DELETE;
+    parts.extensions.insert(FormControls {
+        csrf: form.csrf.clone(),
+    });
+    // Neither describes the empty body. A POST keeps its type, as it always has.
+    if parts.method == Method::DELETE {
         parts.headers.remove(header::CONTENT_TYPE);
     }
     parts.headers.remove(header::CONTENT_LENGTH);
-
-    next.run(Request::from_parts(parts, Body::empty())).await
+    Request::from_parts(parts, Body::empty())
 }
 
 // Put the form's fields into the request's query string, keeping whatever was
@@ -748,9 +801,7 @@ mod tests {
     fn form_app() -> axum::Router {
         axum::Router::new()
             .route("/x", post(echo).delete(echo).get(echo))
-            .layer(axum::middleware::from_fn(|request, next| {
-                form_action(COOKIE, request, next)
-            }))
+            .layer(axum::middleware::from_fn(form_action))
     }
 
     fn form(body: &str, cookie: Option<&str>) -> HttpRequest<Body> {
@@ -775,17 +826,27 @@ mod tests {
     // exists for a browser session and nothing else.
     #[tokio::test]
     async fn the_method_override_needs_a_session_cookie() {
-        let resp = form_app()
-            .oneshot(form("_method=DELETE", None))
-            .await
-            .unwrap();
-        assert_eq!(body(resp).await, "POST  ");
+        let deletes = "_method=delete&_csrf=tok&host=a";
+        let same = form_method(COOKIE, form(deletes, None)).await;
+        assert_eq!(same.method(), Method::POST);
 
-        let resp = form_app()
-            .oneshot(form("_method=delete", Some("test_session=abc")))
-            .await
-            .unwrap();
-        assert_eq!(body(resp).await, "DELETE  ");
+        let request = form_method(COOKIE, form(deletes, Some("test_session=abc"))).await;
+        assert!(!request.headers().contains_key("content-type"));
+        let resp = form_app().oneshot(request).await.unwrap();
+        assert_eq!(body(resp).await, "DELETE host=a tok");
+    }
+
+    // It is around the whole service, so what isn't its own must arrive whole.
+    #[tokio::test]
+    async fn every_other_form_keeps_its_body() {
+        for fields in ["key=a&_csrf=tok".to_string(), "x".repeat(LONGEST_FORM + 1)] {
+            let request = form(&fields, Some("test_session=abc"));
+            let same = form_method(COOKIE, request).await;
+            assert_eq!(same.method(), Method::POST);
+            assert!(same.headers().contains_key("content-type"));
+            let bytes = axum::body::to_bytes(same.into_body(), usize::MAX);
+            assert_eq!(bytes.await.unwrap(), fields);
+        }
     }
 
     #[tokio::test]
