@@ -1,0 +1,23 @@
+[package]
+name = "connectors-rs"
+description = "Runs the connector scripts of a service: a clean environment, credentials, a time and size limit, and errors without secrets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+# Consumed by git tag from the services that use it — never published to
+# crates.io
+publish = false
+
+[dependencies]
+# Stops a script together with everything it started
+rustix = { version = "1", features = ["process"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+# [dev-dependencies] = compiled only for tests
+[dev-dependencies]
+tempfile.workspace = true

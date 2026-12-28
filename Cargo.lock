@@ -260,6 +260,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "connectors-rs"
+version = "0.6.0"
+dependencies = [
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
