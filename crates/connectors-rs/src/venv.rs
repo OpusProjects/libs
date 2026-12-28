@@ -106,8 +106,11 @@ async fn build(requirements: &Path, venv: &Path, project: &str) -> Result<VenvOu
         return Ok(VenvOutcome::Unchanged);
     }
 
-    let python = venv.join("bin").join("python3");
-    if !tokio::fs::try_exists(&python).await.unwrap_or(false) {
+    // pip is the last thing that `python3 -m venv` brings. Without it the
+    // environment was cut off while it was made, and making it again completes
+    // it.
+    let pip = venv.join("bin").join("pip");
+    if !tokio::fs::try_exists(&pip).await.unwrap_or(false) {
         let folder = venv.display();
         info!(%project, venv = %folder, "Creating virtualenv");
         let mut command = Command::new("python3");
@@ -116,7 +119,7 @@ async fn build(requirements: &Path, venv: &Path, project: &str) -> Result<VenvOu
     }
 
     info!(%project, "Installing requirements into the virtualenv");
-    let mut command = Command::new(venv.join("bin").join("pip"));
+    let mut command = Command::new(pip);
     command
         .arg("install")
         .arg("--disable-pip-version-check")

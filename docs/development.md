@@ -27,7 +27,7 @@ crates/
 ├── http-rs/src/              # spec, template, engine, port, client
 ├── webhooks-rs/src/          # webhook, topic, message, dispatcher, delivery, listing
 ├── logs-rs/src/              # one file: the format and the start of the log
-├── connectors-rs/src/        # script, environment, redact
+├── connectors-rs/src/        # script, venv, environment, redact
 ├── projects-rs/src/          # checkout, health, defaults
 └── metrics-rs/src/           # recorder, requests, process, access
 docs/                         # this documentation, one page per crate
@@ -159,9 +159,9 @@ Every line of the crates runs in a test, and the `test` check fails a pull reque
 | `projects-rs/tests/` | Pulls that overlap, hang or fail, with a git that is told what to do, and their metrics |
 | `metrics-rs/tests/` | A small service that counts its requests, and the page that a scraper reads |
 
-The suite needs the `git` binary, and no directory, Vault or network. The two `no_*` files are their
-own test binaries because each changes `PATH` for the whole process. Test code under `tests/` is not
-counted by `cargo llvm-cov`, which is why the fakes and helpers live there.
+The suite needs `git` and a `python3` with `venv`, and no directory, Vault or network. The two
+`no_*` files are their own test binaries because each changes `PATH` for the whole process. Test code
+under `tests/` is not counted by `cargo llvm-cov`, which is why the fakes and helpers live there.
 
 ```bash
 cargo llvm-cov --workspace --summary-only          # the number CI checks (lines: 100%)
