@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
 use rustix::process::{Pid, Signal, kill_process_group};
@@ -44,33 +44,30 @@ pub struct Script {
     input: Vec<u8>,
     timeout: Duration,
     max_output: usize,
+    whole_stderr: bool,
 }
 
 // What a script that ended well said.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Output {
     pub stdout: Vec<u8>,
-    // The end of it, without the values of the credentials.
+    // The end of it, or all of it with `whole_stderr`, without the values of
+    // the credentials.
     pub stderr: String,
 }
 
 // Why there is no answer.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Failure {
-    // It never ran: no such file, no permission.
-    Start(String),
+    // It never ran: no such file, no permission. The reason is the system's own
+    // text, without the program.
+    Start { program: String, why: String },
     // It ended with another code than 0. None: a signal ended it.
     Exit(Option<i32>),
     // It was stopped after this time.
     Timeout(Duration),
     // It was stopped after printing more than this many bytes.
     TooLong(usize),
-}
-
-impl From<io::Error> for Failure {
-    fn from(error: io::Error) -> Self {
-        Failure::Start(error.to_string())
-    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -83,7 +80,9 @@ pub struct ScriptError {
 impl std::fmt::Display for ScriptError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.failure {
-            Failure::Start(why) => write!(f, "the script could not start: {why}")?,
+            Failure::Start { program, why } => {
+                write!(f, "the script could not start: {program}: {why}")?;
+            }
             Failure::Exit(Some(code)) => write!(f, "the script ended with code {code}")?,
             Failure::Exit(None) => f.write_str("the script was stopped by a signal")?,
             Failure::Timeout(limit) => {
@@ -119,6 +118,7 @@ impl Script {
             input: Vec::new(),
             timeout: DEFAULT_TIMEOUT,
             max_output: DEFAULT_MAX_OUTPUT,
+            whole_stderr: false,
         }
     }
 
@@ -172,14 +172,23 @@ impl Script {
         self
     }
 
+    // Duration::MAX: no limit, for a caller that drops the future of `run`
+    // when its own time is over.
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
     }
 
-    // The most it may print, in bytes.
+    // The most it may print, in bytes. usize::MAX: no limit.
     pub fn max_output(mut self, bytes: usize) -> Self {
         self.max_output = bytes;
+        self
+    }
+
+    // Keeps all it writes to stderr, to its last line break, and not only the
+    // end. For a service that shows the text as it came: nothing limits it.
+    pub fn whole_stderr(mut self) -> Self {
+        self.whole_stderr = true;
         self
     }
 
@@ -190,9 +199,13 @@ impl Script {
             failure,
             stderr: String::new(),
         };
-        let mut child = spawn(&mut self.command())
-            .await
-            .map_err(|e| failed(Failure::from(e)))?;
+        let no_start = |error: io::Error| {
+            failed(Failure::Start {
+                program: self.program.display().to_string(),
+                why: error.to_string(),
+            })
+        };
+        let mut child = spawn(&mut self.command()).await.map_err(no_start)?;
         let group = Group::of(&child);
         let work = self.talk(&mut child);
         let (stdout, stderr, status) = match tokio::time::timeout(self.timeout, work).await {
@@ -200,12 +213,13 @@ impl Script {
             Ok(Err(failure)) => return Err(failed(failure)),
             Err(_) => return Err(failed(Failure::Timeout(self.timeout))),
         };
+        let status = status.map_err(no_start)?;
         // It ended by itself: what it left running on purpose is its own.
         group.leave();
-        let stderr = tail(&redact_values(
-            &String::from_utf8_lossy(&stderr),
-            &self.credentials,
-        ));
+        let mut stderr = redact_values(&String::from_utf8_lossy(&stderr), &self.credentials);
+        if !self.whole_stderr {
+            stderr = tail(&stderr);
+        }
         if !status.success() {
             return Err(ScriptError {
                 failure: Failure::Exit(status.code()),
@@ -230,8 +244,15 @@ impl Script {
         for (field, value) in &self.credentials {
             command.env(format!("CREDENTIAL_{}", field.to_uppercase()), value);
         }
+        // Without input there is no pipe: some programs read from one instead
+        // of doing what their arguments say.
+        let stdin = if self.input.is_empty() {
+            Stdio::null()
+        } else {
+            Stdio::piped()
+        };
         command
-            .stdin(Stdio::piped())
+            .stdin(stdin)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             // A group of its own, to be stopped with everything it started.
@@ -246,24 +267,30 @@ impl Script {
     async fn talk(
         &self,
         child: &mut Child,
-    ) -> Result<(Vec<u8>, Vec<u8>, std::process::ExitStatus), Failure> {
-        let mut stdin = child.stdin.take().expect("stdin is piped");
+    ) -> Result<(Vec<u8>, Vec<u8>, io::Result<ExitStatus>), Failure> {
+        let stdin = child.stdin.take();
         let stdout = child.stdout.take().expect("stdout is piped");
         let stderr = child.stderr.take().expect("stderr is piped");
         let write = async {
-            // One that never reads it closes the pipe, which is its right.
-            let _ = stdin.write_all(&self.input).await;
-            drop(stdin);
+            if let Some(mut stdin) = stdin {
+                // One that never reads it closes the pipe, which is its right.
+                let _ = stdin.write_all(&self.input).await;
+            }
             Ok(())
         };
         let wait = async { Ok(child.wait().await) };
+        let kept = if self.whole_stderr {
+            usize::MAX
+        } else {
+            STDERR_READ
+        };
         let (stdout, stderr, status, ()) = tokio::try_join!(
             read_all(stdout, self.max_output),
-            async { Ok(read_end(stderr).await) },
+            async { Ok(read_end(stderr, kept).await) },
             wait,
             write,
         )?;
-        Ok((stdout, stderr, status?))
+        Ok((stdout, stderr, status))
     }
 }
 
@@ -271,7 +298,7 @@ impl Script {
 async fn read_all(mut from: impl AsyncRead + Unpin, max: usize) -> Result<Vec<u8>, Failure> {
     let mut all = Vec::new();
     // One byte more than allowed says that there was more.
-    let mut limited = (&mut from).take(max as u64 + 1);
+    let mut limited = (&mut from).take((max as u64).saturating_add(1));
     // A pipe that breaks is read as one that ended: the exit code says why.
     let _ = limited.read_to_end(&mut all).await;
     if all.len() > max {
@@ -280,14 +307,14 @@ async fn read_all(mut from: impl AsyncRead + Unpin, max: usize) -> Result<Vec<u8
     Ok(all)
 }
 
-// The end of a text of any length, never kept whole.
-async fn read_end(mut from: impl AsyncRead + Unpin) -> Vec<u8> {
+// The end of a text of any length: at least its last `kept` bytes.
+async fn read_end(mut from: impl AsyncRead + Unpin, kept: usize) -> Vec<u8> {
     let mut end = Vec::new();
     let mut part = [0; 8 * 1024];
     while let Ok(read @ 1..) = from.read(&mut part).await {
         end.extend_from_slice(&part[..read]);
-        if end.len() > 2 * STDERR_READ {
-            end.drain(..end.len() - STDERR_READ);
+        if end.len() > kept.saturating_mul(2) {
+            end.drain(..end.len() - kept);
         }
     }
     end
@@ -305,17 +332,16 @@ fn tail(text: &str) -> String {
 // not be anyone who writes it: a child started by another thread holds a copy
 // of the descriptor until its own program begins. It takes microseconds, and
 // nothing ran, so trying again is safe.
-async fn spawn(command: &mut Command) -> io::Result<Child> {
+//
+// `Script` does this itself. It is here for a service that has its own way to
+// follow a script, next to `environment::clean`.
+pub async fn spawn(command: &mut Command) -> io::Result<Child> {
     let mut tries = 0;
     loop {
         match command.spawn() {
             Err(e) if e.raw_os_error() == Some(TEXT_FILE_BUSY) && tries < 5 => {
                 tries += 1;
                 tokio::time::sleep(Duration::from_millis(10 * tries)).await;
-            }
-            Err(e) => {
-                let program = command.as_std().get_program().display();
-                return Err(io::Error::new(e.kind(), format!("{program}: {e}")));
             }
             started => return started,
         }

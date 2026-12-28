@@ -36,7 +36,7 @@ pub const PASSED_ON: [&str; 19] = [
 ];
 
 // A command that sees PASSED_ON and nothing else of this process.
-pub(crate) fn clean(program: &Path) -> Command {
+pub fn clean(program: &Path) -> Command {
     let mut command = Command::new(program);
     command.env_clear();
     for name in PASSED_ON {
@@ -51,7 +51,7 @@ pub(crate) fn clean(program: &Path) -> Command {
 // Puts a Python virtual environment first, as its `activate` does: python3 is
 // then the one with the packages, and scripts in other languages see no
 // difference.
-pub(crate) fn activate(command: &mut Command, venv: &Path) {
+pub fn activate(command: &mut Command, venv: &Path) {
     let rest = std::env::var_os("PATH").unwrap_or_default();
     let paths = std::iter::once(venv.join("bin")).chain(std::env::split_paths(&rest));
     // Only a folder with a colon in its name can't be in it.

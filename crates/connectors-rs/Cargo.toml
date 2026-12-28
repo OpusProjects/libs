@@ -17,6 +17,7 @@ rustix = { version = "1", features = ["process"] }
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+tracing.workspace = true
 
 # [dev-dependencies] = compiled only for tests
 [dev-dependencies]
