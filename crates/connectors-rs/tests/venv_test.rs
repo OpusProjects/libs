@@ -57,6 +57,23 @@ async fn an_install_that_failed_is_tried_again() {
     }
 }
 
+// A pull has a time limit, and it can end while the environment is being made.
+#[tokio::test]
+async fn an_environment_that_was_cut_off_is_completed() {
+    let projects = tempfile::tempdir().unwrap();
+    checkout(projects.path(), "# none\n");
+    let bin = projects.path().join(".venvs/prj-a/bin");
+    let cut = std::process::Command::new("python3")
+        .args(["-m", "venv", "--without-pip", ".venvs/prj-a"])
+        .current_dir(projects.path())
+        .status()
+        .unwrap();
+    assert!(cut.success() && bin.join("python3").exists() && !bin.join("pip").exists());
+    let outcome = PyVenv::new().ensure(projects.path(), "prj-a").await;
+    assert_eq!(outcome, Ok(VenvOutcome::Installed));
+    assert!(bin.join("pip").exists());
+}
+
 #[tokio::test]
 async fn every_step_that_fails_says_which() {
     let projects = tempfile::tempdir().unwrap();
@@ -72,15 +89,16 @@ async fn every_step_that_fails_says_which() {
     std::fs::write(root.join(VENVS_DIR), "").unwrap();
     let why = error(root).await;
     assert!(why.starts_with("python3 -m venv failed (exit"), "{why}");
-    // An environment without pip.
+    // An environment whose pip can't run.
     std::fs::remove_file(root.join(VENVS_DIR)).unwrap();
     let bin = root.join(".venvs/prj-a/bin");
     std::fs::create_dir_all(&bin).unwrap();
-    std::fs::write(bin.join("python3"), "").unwrap();
+    std::fs::write(bin.join("pip"), "").unwrap();
     let why = error(root).await;
     let start = "failed to run pip install -r requirements.txt: ";
     assert!(why.starts_with(start), "{why}");
     // One that can't keep what was installed.
+    std::fs::remove_file(bin.join("pip")).unwrap();
     std::os::unix::fs::symlink("/bin/true", bin.join("pip")).unwrap();
     std::fs::create_dir(root.join(".venvs/prj-a/.requirements.installed")).unwrap();
     let why = error(root).await;
