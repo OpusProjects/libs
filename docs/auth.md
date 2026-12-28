@@ -13,6 +13,7 @@ service's `docs/ldap-login.md`; this page is the crate behind it.
 - [The login use case](#the-login-use-case)
 - [The throttle](#the-throttle)
 - [The directory adapter](#the-directory-adapter)
+- [From the configuration to the keys](#from-the-configuration-to-the-keys)
 - [API keys and the middleware](#api-keys-and-the-middleware)
 - [Browser sessions](#browser-sessions)
 - [Mounting it in a service](#mounting-it-in-a-service)
@@ -29,6 +30,8 @@ A port, its LDAP adapter, the configuration block and the use case that joins th
 | `ldap_directory` | `LdapDirectory`, the `DirectoryPort` that talks to an LDAP server through `ldap3` |
 | `ldap` | `LdapConfig<R>`, `LdapServer`, the `AccessRule` trait, `rule_names` and `user_filter` |
 | `login` | `ldap_login`, `throttled_ldap_login`, `LoginThrottle`, `LoggedIn<G>`, `LoginError` |
+| `role` | `ApiKeyRole`: `admin` or `restricted`, for a key and for an access rule |
+| `http::keys` | `DeclaredApiKey<P>`, `resolve_api_keys`, `ldap_requires_keys` |
 | `http::auth` | `ResolvedApiKey<P>`, `ApiKeyRegistry<P>`, `require_api_key`, `AuthContext<P>`, `Rejection` |
 | `http::session` | `SessionStore<P>`, `SessionKind`, `EXPIRES_IN_HEADER`, `LONGEST_SESSION`, `form_action`, `csrf_matches`, `cookie_value`, `new_token` |
 | `http` | The `Permission` trait each service's permissions type implements |
@@ -43,8 +46,8 @@ The bind credential is resolved through a `secrets_rs::SecretsPort`, like any ot
 
 The connection fields (`url`, `starttls`, `ca_file`, `bind_credential`, `search_base`, `user_filter`,
 `group_attribute`, `username_attribute`, `timeout_seconds`) are the same in every service. What a
-rule grants is not: unified-api's restricted rules list `sources` and `endpoints`, unified-gitops'
-list `applications`. So each service keeps its own rule struct and names the block with it:
+rule grants is not: a restricted rule lists the things that service has. So each service keeps its
+own rule struct and names the block with it:
 
 ```rust
 pub type LdapConfig = auth_rs::LdapConfig<AccessRule>; // in the service's domain/ldap.rs
@@ -52,6 +55,10 @@ pub type LdapConfig = auth_rs::LdapConfig<AccessRule>; // in the service's domai
 
 The block stays strict: it carries `deny_unknown_fields`, and so should the service's rule type.
 `server()` borrows the connection part as an `LdapServer`, which is all the directory adapter sees.
+
+Its `role:` field is an `ApiKeyRole` with `#[serde(default)]`, the same type an API key has. The
+default is `restricted`, so a rule or a key that forgets `role:` never hands out admin, and any
+other word is refused when the configuration is read.
 
 ---
 
@@ -127,6 +134,42 @@ person who logged in.
 
 ---
 
+## From the configuration to the keys
+
+`resolve_api_keys` reads the secret of every key the configuration declares, at start-up and on a reload.
+
+The YAML of a key stays in the service, because what a restricted key lists is its own. It hands
+over each key as a `DeclaredApiKey`, with the permissions already in the service's type, and the name
+of its own variable for one extra admin key:
+
+```rust
+pub fn resolve_api_keys(cfg: &AppConfig) -> Result<Vec<ResolvedApiKey>, String> {
+    let declared = cfg.api_keys.iter().map(|(id, def)| DeclaredApiKey {
+        id,
+        name: id,
+        env_var: def.env_var(),
+        permissions: def.permissions(),
+    });
+    auth_rs::http::resolve_api_keys(declared, "MY_SERVICE_KEY")
+}
+```
+
+| The environment has | The result |
+|---|---|
+| Every declared variable, with a value | One key each, in the order of their ids |
+| A declared variable that is missing or empty, or a key that names none | An error naming the key: no key is resolved |
+| The service's own variable, with a value | One more admin key, `default`, at the end |
+| The service's own variable, missing or empty | Nothing more |
+
+An error is never a skipped key: that would lock a consumer out silently or, when it was the only
+key, leave the API open.
+
+`ldap_requires_keys` refuses an LDAP block with no key at all. Without a key the middleware runs the
+API open and never looks at a session, so the sign-in page would protect nothing. Call it with the
+resolved keys before the service starts, and before a reload is applied.
+
+---
+
 ## API keys and the middleware
 
 `require_api_key` authenticates every request and leaves an `AuthContext<P>` for the handlers to check.
@@ -140,7 +183,8 @@ person who logged in.
 
 The keys live in an `ApiKeyRegistry<P>` read on every request, so a reload that calls `replace` is
 in force on the next one. A key has an `id` (its `name` in api_keys.yaml) and a `name` (its label);
-the label is what the access log and `AuthContext::key_name` show. The middleware never decides
+the label is what the access log and `AuthContext::key_name` show. `AuthMethod::name` gives how the
+caller got in as an answer shows it: `open`, `api_key` or `ldap`. The middleware never decides
 what a key may touch: a handler asks the permissions in `AuthContext` about the id it serves.
 
 ---
@@ -196,6 +240,6 @@ pub async fn require_api_key(request: Request, next: Next) -> Result<Response, A
 }
 ```
 
-What stays in the service: how api_keys.yaml becomes `ResolvedApiKey`s (its fields and the legacy
-admin-key variable), the sign-in page and its routes, and the Users page. They show the service's
-own names and scopes, so they are not generic.
+What stays in the service: the fields of a key in api_keys.yaml, what its access rules grant, the
+routes of the sign-in page, and the answer that lists who can get in. They show the service's own
+names and scopes, so they are not generic.

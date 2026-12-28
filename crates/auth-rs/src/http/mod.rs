@@ -4,6 +4,7 @@
 // - `auth`: API keys (resolved, in a registry a reload can replace), the
 //   middleware that authenticates every request by key or by session, and the
 //   AuthContext it leaves for handlers
+// - `keys`: from the API keys a configuration declares to the resolved ones
 // - `session`: the in-memory session store, its tokens and cookie, CSRF, and
 //   the layer that turns a browser form into a request the API understands
 //
@@ -13,12 +14,14 @@
 // service sets carries its own name, so it is passed in rather than fixed here.
 
 pub mod auth;
+pub mod keys;
 pub mod session;
 
 pub use auth::{
     ApiKeyRegistry, ApiKeys, AuthContext, AuthMethod, BrowserIdentity, Rejection, ResolvedApiKey,
     match_token, presented_token, require_api_key,
 };
+pub use keys::{DeclaredApiKey, ldap_requires_keys, resolve_api_keys};
 pub use session::{
     Authenticated, EXPIRES_IN_HEADER, FormControls, Issued, LONGEST_SESSION, SessionKind,
     SessionStore, Sessions, cookie_value, csrf_matches, form_action, new_token,

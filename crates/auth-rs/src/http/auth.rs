@@ -14,7 +14,8 @@ use super::session::{
 };
 
 // A configured key with its secret already resolved from the environment
-// (the service resolves it at the boundary; nothing here touches env vars).
+// (`resolve_api_keys` does it, called by the service at its boundary; nothing
+// here touches env vars).
 #[derive(Clone)]
 pub struct ResolvedApiKey<P> {
     // The key's identity: its `name` in the api_keys item. What a reload
@@ -91,6 +92,17 @@ pub enum AuthMethod {
     Open,
     ApiKey,
     Ldap,
+}
+
+impl AuthMethod {
+    // The method as an answer names it (`GET /auth`).
+    pub fn name(self) -> &'static str {
+        match self {
+            AuthMethod::Open => "open",
+            AuthMethod::ApiKey => "api_key",
+            AuthMethod::Ldap => "ldap",
+        }
+    }
 }
 
 // The registry, injected as a router Extension. The middleware clones the
@@ -427,6 +439,13 @@ mod tests {
             .await
             .unwrap();
         String::from_utf8(bytes.to_vec()).unwrap()
+    }
+
+    #[test]
+    fn each_method_has_its_name() {
+        assert_eq!(AuthMethod::Open.name(), "open");
+        assert_eq!(AuthMethod::ApiKey.name(), "api_key");
+        assert_eq!(AuthMethod::Ldap.name(), "ldap");
     }
 
     #[tokio::test]
