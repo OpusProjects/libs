@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.8.0](https://github.com/OpusProjects/libs/compare/v0.7.0...v0.8.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* let the delete button of a browsable page reach its route ([#25](https://github.com/OpusProjects/libs/issues/25))
+
+### Fixed
+
+* let the delete button of a browsable page reach its route ([#25](https://github.com/OpusProjects/libs/issues/25)) ([3fe66b4](https://github.com/OpusProjects/libs/commit/3fe66b461fc8b3dc653f83ccb11b03c12400b07c))
+
 ## [0.7.0](https://github.com/OpusProjects/libs/compare/v0.6.0...v0.7.0) (2026-12-28)
 
 
