@@ -16,19 +16,25 @@ axum.workspace = true
 serde.workspace = true
 # The browsable pages read and render the JSON a handler produced
 serde_json.workspace = true
-# The ServeDir/ServeFile services the web UI is served with
+# The layers around every request, and the ServeDir/ServeFile services the web
+# UI is served with
 tower.workspace = true
-tower-http = { version = "0.7", features = ["fs"] }
+tower-http = { version = "0.7", features = ["cors", "trace", "compression-gzip", "request-id", "fs"] }
 tracing.workspace = true
 # The same major as the services: ErrorBody's schema is part of their
 # OpenAPI documents, and a schema only fits the utoipa it was derived for.
 utoipa.workspace = true
+# The page that shows that document
+utoipa-swagger-ui = { version = "10", features = ["axum"] }
 # API keys and browser sessions: who a request is, for the audit events and
 # for the sign-in gate in front of the web UI
 auth-rs.workspace = true
+# The credentials that a service lists
+secrets-rs.workspace = true
 
 # [dev-dependencies] = compiled only for tests
 [dev-dependencies]
+serde-saphyr.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
 # A log subscriber, so the fields of an audit event are evaluated in tests

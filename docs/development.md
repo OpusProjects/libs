@@ -19,9 +19,9 @@ One Cargo workspace with every crate in it, sharing one version and one `Cargo.l
 ```
 Cargo.toml                    # the workspace: members, shared version, shared dependency versions
 crates/
-├── secrets-rs/src/           # credential, port, env, vault, cache, reloadable, chain, mock
+├── secrets-rs/src/           # credential, port, env, vault, cache, reloadable, chain, delivery, mock
 ├── auth-rs/src/              # directory, ldap_directory, ldap, login, http/ (auth, session)
-├── web-rs/src/               # error, audit, ui_assets, spec, site, pages, login, url
+├── web-rs/src/               # router, error, audit, credentials, ui_assets, spec, site, pages, login, url
 ├── config-rs/src/            # yaml, files, items, errors, store, reload, keys, api, handlers
 ├── git-rs/src/               # port, cli, redact
 ├── http-rs/src/              # spec, template, engine, port, client
@@ -36,8 +36,8 @@ release-please-config.json    # release-please: version files, changelog section
 ```
 
 `config-rs` depends on `web-rs` (its errors and audit events) and on `auth-rs` (who a caller is, the
-API keys a reload swaps), `web-rs` on `auth-rs`, and `auth-rs` on `secrets-rs` (the LDAP bind
-credential), never the reverse. `http-rs` depends on `secrets-rs` too, for the credentials a request
+API keys a reload swaps), `web-rs` on `auth-rs` and `secrets-rs` (the credentials it lists), and
+`auth-rs` on `secrets-rs` (the LDAP bind credential), never the reverse. `http-rs` depends on `secrets-rs` too, for the credentials a request
 reads, and `webhooks-rs` on both. `projects-rs` depends on `git-rs` and `secrets-rs`, and
 `metrics-rs` on `auth-rs` (who may read the page). `git-rs`, `logs-rs` and `connectors-rs` depend on
 none of them. A service that only needs secrets, git, the log or scripts depends on that crate alone.
