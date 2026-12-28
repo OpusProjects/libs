@@ -1,0 +1,25 @@
+[package]
+name = "metrics-rs"
+description = "The Prometheus metrics every service has: its HTTP requests, its process and its build, and the /metrics page"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+# Consumed by git tag from the services that use it, never published to
+# crates.io
+publish = false
+
+[dependencies]
+# API keys and browser sessions: who may read a page that is not public
+auth-rs.workspace = true
+axum.workspace = true
+metrics.workspace = true
+# Only the recorder and the text it renders. The service has the HTTP server.
+metrics-exporter-prometheus = { version = "0.19", default-features = false }
+
+# [dev-dependencies] = compiled only for tests
+[dev-dependencies]
+tokio.workspace = true
+tower.workspace = true
