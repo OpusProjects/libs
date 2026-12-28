@@ -149,7 +149,7 @@ The service gives its own routes, and the crate adds these:
 A request goes through the layers in this order, and its response comes back through them in reverse:
 
 1. The request id: `x-request-id` is kept when the client sent one, and is `req-<n>` otherwise.
-2. The trace: a span with the method, the address, the id and the name of the key, and one line per response.
+2. The trace: a span with the method, the address, the id and the name of the key, and one line per response. Both have the target `tower_http`.
 3. The id is copied to the response.
 4. Compression, for a client that accepts gzip.
 5. The layer given to `into_router`, which measures the request without the time of the compression.

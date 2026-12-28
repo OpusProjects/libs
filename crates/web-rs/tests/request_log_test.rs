@@ -11,6 +11,8 @@ use axum::middleware::{self, Next};
 use axum::routing::get;
 use axum::{Extension, Router};
 use tower::ServiceExt;
+use tracing_subscriber::filter::Targets;
+use tracing_subscriber::layer::SubscriberExt;
 use web_rs::router::{App, LiveSettings};
 use web_rs::{Site, Spec};
 
@@ -53,10 +55,14 @@ async fn a_request_is_one_line_that_says_which_one_and_whose() {
     static SPEC: OnceLock<Spec> = OnceLock::new();
     let lines = Lines::default();
     let writer = lines.clone();
+    // The id and the key are there for a filter that asks for tower_http alone,
+    // and says nothing of this crate but its warnings.
+    let filter: Targets = "tower_http=debug,web_rs=warn".parse().unwrap();
     let subscriber = tracing_subscriber::fmt()
         .with_ansi(false)
         .with_writer(move || writer.clone())
-        .finish();
+        .finish()
+        .with(filter);
     let _guard = tracing::subscriber::set_default(subscriber);
 
     let app = App {
