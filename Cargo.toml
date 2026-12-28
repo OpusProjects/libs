@@ -11,6 +11,7 @@ members = [
     "crates/http-rs",
     "crates/webhooks-rs",
     "crates/logs-rs",
+    "crates/connectors-rs",
 ]
 
 [workspace.package]
