@@ -9,22 +9,24 @@
 // - `ldap_directory`: the DirectoryPort that talks to an LDAP server
 // - `ldap`: the `server.ui.ldap` block, the AccessRule trait each service's
 //   rules implement, and the group matching they all use
+// - `role`: admin or restricted, the vocabulary of a key and of an access rule
 // - `login`: the use case — bind credential, directory, rules — behind a
 //   throttle that slows password guessing
-// - `http`: what a signed-in request carries — API keys and the middleware
-//   that checks them, browser sessions, CSRF — generic over each service's
-//   permissions type
+// - `http`: what a signed-in request carries — API keys, how their secrets
+//   are read, the middleware that checks them, browser sessions, CSRF —
+//   generic over each service's permissions type
 //
 // The service account's password comes through secrets-rs, like any
-// other credential. Shared by unified-api and unified-gitops: a fix here
-// lands in both.
+// other credential. Shared by several services: a fix here lands in all.
 
 pub mod directory;
 pub mod http;
 pub mod ldap;
 pub mod ldap_directory;
 pub mod login;
+pub mod role;
 
 pub use directory::{DirectoryError, DirectoryLogin, DirectoryPort, DirectoryUser};
 pub use ldap::{AccessRule, LdapConfig, LdapServer, rule_names};
 pub use login::{LoggedIn, LoginError, LoginThrottle, ldap_login, throttled_ldap_login};
+pub use role::ApiKeyRole;
