@@ -13,6 +13,7 @@ members = [
     "crates/logs-rs",
     "crates/connectors-rs",
     "crates/projects-rs",
+    "crates/metrics-rs",
 ]
 
 [workspace.package]
@@ -53,6 +54,9 @@ tempfile = "3"
 axum = "0.8"
 dashmap = "6"
 getrandom = "0.4"
+# The same version as the services: metrics are recorded through one global
+# recorder per version of this crate, so with another one they would be lost.
+metrics = "0.25"
 subtle = "2"
 tower = { version = "0.5", default-features = false, features = ["util"] }
 tracing-subscriber = "0.3"

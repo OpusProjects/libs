@@ -20,9 +20,7 @@ dashmap.workspace = true
 # When a message was made, as text. "std" for the clock and no time zone
 # database: every time is printed in UTC.
 jiff = { version = "1.0", default-features = false, features = ["std"] }
-# The same version as the services: metrics are recorded through one global
-# recorder per version of this crate, so with another one they would be lost.
-metrics = "0.25"
+metrics.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

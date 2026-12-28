@@ -65,8 +65,9 @@ These crates are libraries that services build on; six rules keep them that way:
    against your branch (see [docs/development.md](docs/development.md#working-on-a-service-against-a-local-copy)).
 
 `config-rs` depends on `web-rs` and `auth-rs`, `web-rs` on `auth-rs`, and `auth-rs` and `http-rs` on
-`secrets-rs`; `webhooks-rs` depends on `http-rs` and `secrets-rs`, and `projects-rs` on `git-rs` and
-`secrets-rs`. `git-rs`, `logs-rs` and `connectors-rs` depend on none of them. Never the reverse.
+`secrets-rs`; `webhooks-rs` depends on `http-rs` and `secrets-rs`, `projects-rs` on `git-rs` and
+`secrets-rs`, and `metrics-rs` on `auth-rs`. `git-rs`, `logs-rs` and `connectors-rs` depend on none
+of them. Never the reverse.
 
 ## Code comments
 

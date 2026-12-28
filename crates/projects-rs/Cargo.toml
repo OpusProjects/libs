@@ -16,9 +16,7 @@ publish = false
 git-rs.workspace = true
 secrets-rs.workspace = true
 dashmap.workspace = true
-# The same version as the services: metrics are recorded through one global
-# recorder per version of this crate, so with another one they would be lost.
-metrics = "0.25"
+metrics.workspace = true
 serde.workspace = true
 tokio.workspace = true
 # The same major as the services: the schema of the health is part of their
