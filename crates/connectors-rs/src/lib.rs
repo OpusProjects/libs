@@ -7,6 +7,8 @@
 //
 // - `script`: Script, which runs one with a clean environment, its
 //   credentials, and a limit on its time and on what it prints
+// - `venv`: the Python virtual environment of a project, built from its
+//   requirements.txt
 // - `environment`: which of the service's own variables a script may see
 // - `redact`: removing the values of the credentials from what a script says
 //
@@ -16,6 +18,8 @@
 pub mod environment;
 pub mod redact;
 pub mod script;
+pub mod venv;
 
 pub use redact::redact_values;
-pub use script::{Failure, Output, Script, ScriptError, find};
+pub use script::{Failure, Output, Script, ScriptError, find, spawn};
+pub use venv::{MockVenv, PyVenv, VenvError, VenvFuture, VenvOutcome, VenvPort};

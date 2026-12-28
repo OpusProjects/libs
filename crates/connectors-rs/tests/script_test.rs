@@ -4,7 +4,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use connectors_rs::{Failure, Script, ScriptError, find};
+use connectors_rs::{Failure, Script, ScriptError, environment, find, spawn};
 
 fn sh(text: &str) -> Script {
     Script::new("sh").arg("-c").arg(text)
@@ -93,10 +93,16 @@ async fn every_failure_has_its_words() {
     assert_eq!(error.failure, Failure::Exit(None));
     assert_eq!(error.to_string(), "the script was stopped by a signal");
     let error = Script::new("/no/such/file").run().await.unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .starts_with("the script could not start: /no/such/file: ")
+    assert_eq!(
+        error.to_string(),
+        "the script could not start: /no/such/file: No such file or directory (os error 2)"
+    );
+    assert_eq!(
+        error.failure,
+        Failure::Start {
+            program: "/no/such/file".to_string(),
+            why: "No such file or directory (os error 2)".to_string(),
+        }
     );
 }
 
@@ -153,6 +159,68 @@ async fn only_the_end_of_a_long_stderr_is_kept() {
     .unwrap();
     assert!(output.stderr.ends_with("last"));
     assert!(output.stderr.len() <= 4096);
+}
+
+#[tokio::test]
+async fn a_service_can_have_all_of_stderr_as_it_came() {
+    let credentials = HashMap::from([("password".to_string(), "hunter22".to_string())]);
+    let error = sh("echo \"$CREDENTIAL_PASSWORD\" >&2; yes 1234567 | head -n 50000 >&2; exit 1")
+        .credentials(&credentials)
+        .whole_stderr()
+        .run()
+        .await
+        .unwrap_err();
+    assert!(error.stderr.starts_with("***\n1234567\n"));
+    assert!(error.stderr.ends_with("1234567\n"));
+    assert_eq!(error.stderr.len(), 4 + 8 * 50_000);
+}
+
+#[tokio::test]
+async fn a_service_can_set_the_limits_itself() {
+    let dir = tempfile::tempdir().unwrap();
+    let unlimited = |text| {
+        sh(text)
+            .directory(dir.path())
+            .timeout(Duration::MAX)
+            .max_output(usize::MAX)
+    };
+    let output = unlimited("echo done").run().await.unwrap();
+    assert_eq!(output.stdout, b"done\n");
+    // Dropping the run stops what the script started too.
+    let run = unlimited("(sleep 2; touch late) & sleep 60").run();
+    let stopped = tokio::time::timeout(Duration::from_secs(1), run).await;
+    assert!(stopped.is_err());
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert!(!dir.path().join("late").exists());
+}
+
+#[tokio::test]
+async fn without_input_there_is_no_pipe_to_read_from() {
+    let kind = "if [ -p /dev/stdin ]; then echo pipe; else echo none; fi; cat";
+    let output = sh(kind).run().await.unwrap();
+    assert_eq!(output.stdout, b"none\n");
+    let output = sh(kind).input("asked").run().await.unwrap();
+    assert_eq!(output.stdout, b"pipe\nasked");
+}
+
+// What a service with a runner of its own builds on.
+#[tokio::test]
+async fn a_command_can_be_started_without_a_script() {
+    let mut command = environment::clean(Path::new("/bin/sh"));
+    environment::activate(&mut command, Path::new("/venvs/a"));
+    command
+        .args(["-c", "echo \"$PATH $VIRTUAL_ENV\""])
+        .stdout(std::process::Stdio::piped());
+    let output = spawn(&mut command).await.unwrap().wait_with_output().await;
+    let stdout = text(output.unwrap().stdout);
+    assert!(stdout.starts_with("/venvs/a/bin:"), "{stdout}");
+    assert!(stdout.ends_with(" /venvs/a\n"), "{stdout}");
+    // The error is the system's own, for the service to put in its words.
+    let missing = spawn(&mut environment::clean(Path::new("/no/such/file"))).await;
+    assert_eq!(
+        missing.unwrap_err().to_string(),
+        "No such file or directory (os error 2)"
+    );
 }
 
 #[tokio::test]
