@@ -267,6 +267,9 @@ fn documentation(site: Site) -> SwaggerUi {
 // The span every line of a request is written in. It has the request id and,
 // filled in by the key middleware once it knows, the name of the key: a line
 // says who did what, and an error report that quotes an id finds its line.
+// Its target is the one of the line that TraceLayer writes for the response, so
+// a filter such as `RUST_LOG=my_service=debug,tower_http=debug` keeps both. A
+// target of this crate would drop the id and the key from every line.
 fn request_span(request: &Request) -> tracing::Span {
     let request_id = request
         .headers()
@@ -274,6 +277,7 @@ fn request_span(request: &Request) -> tracing::Span {
         .and_then(|value| value.to_str().ok())
         .unwrap_or("-");
     tracing::info_span!(
+        target: "tower_http::trace",
         "request",
         method = %request.method(),
         uri = %request.uri(),

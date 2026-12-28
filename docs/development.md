@@ -37,10 +37,11 @@ release-please-config.json    # release-please: version files, changelog section
 
 `config-rs` depends on `web-rs` (its errors and audit events) and on `auth-rs` (who a caller is, the
 API keys a reload swaps), `web-rs` on `auth-rs` and `secrets-rs` (the credentials it lists), and
-`auth-rs` on `secrets-rs` (the LDAP bind credential), never the reverse. `http-rs` depends on `secrets-rs` too, for the credentials a request
-reads, and `webhooks-rs` on both. `projects-rs` depends on `git-rs` and `secrets-rs`, and
-`metrics-rs` on `auth-rs` (who may read the page). `git-rs`, `logs-rs` and `connectors-rs` depend on
-none of them. A service that only needs secrets, git, the log or scripts depends on that crate alone.
+`auth-rs` on `secrets-rs` (the LDAP bind credential), never the reverse. `http-rs`
+depends on `secrets-rs` too, for the credentials a request reads, and `webhooks-rs` on both.
+`projects-rs` depends on `git-rs` and `secrets-rs`, and `metrics-rs` on `auth-rs` (who may read the
+page). `git-rs`, `logs-rs` and `connectors-rs` depend on none of them. A service that only needs
+secrets, git, the log or scripts depends on that crate alone.
 
 ---
 
