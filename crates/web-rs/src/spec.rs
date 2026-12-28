@@ -45,6 +45,11 @@ impl Spec {
         Self { doc }
     }
 
+    // The document itself, to publish it.
+    pub fn document(&self) -> &OpenApi {
+        &self.doc
+    }
+
     // What the spec says about this path, for the method the page was served with.
     pub fn lookup(&self, path: &str, method: &str) -> Option<RouteDoc> {
         lookup(&self.doc, path, method)

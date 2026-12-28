@@ -154,6 +154,164 @@ impl Credential {
         vars.sort();
         vars
     }
+
+    // The fields this credential delivers, as far as its configuration says:
+    // the env_vars keys, or the secret_keys keys (of the deprecated env_prefix,
+    // a file or a Vault secret). A file or a Vault secret read without
+    // secret_keys delivers every field it holds, which only the file or the
+    // Vault knows, so those are not listed. Sorted, so a message naming them is
+    // stable.
+    pub fn declared_fields(&self) -> Vec<String> {
+        let names = if !self.env_vars.is_empty() {
+            &self.env_vars
+        } else {
+            &self.secret_keys
+        };
+        let mut fields: Vec<String> = names.keys().cloned().collect();
+        fields.sort();
+        fields
+    }
+
+    // What is wrong with the connection to a Vault. A Vault needs an address and
+    // exactly one way to log in, and nothing a login has. A login has none of a
+    // Vault's settings. For a `type: vault` credential this is every check there
+    // is, and a service adds its own for the others.
+    pub fn connection_errors(&self, id: &str) -> Vec<String> {
+        if self.credential_type == CredentialType::Vault {
+            return vault_errors(self, id);
+        }
+        let mut errors = Vec::new();
+        for (key, set) in [
+            ("address", self.address.is_some()),
+            ("mount", self.mount.is_some()),
+            ("kubernetes_role", self.kubernetes_role.is_some()),
+            ("jwt_path", self.jwt_path.is_some()),
+            ("timeout_seconds", self.timeout_seconds.is_some()),
+            ("cache_ttl_seconds", self.cache_ttl_seconds.is_some()),
+        ] {
+            if set {
+                errors.push(format!(
+                    "Credential '{id}' sets {key}, which only a `type: vault` credential uses"
+                ));
+            }
+        }
+        if let (Some(vault), None) = (&self.vault, &self.vault_path) {
+            errors.push(format!(
+                "Credential '{id}' names vault '{vault}' but no vault_path to read there"
+            ));
+        }
+        errors
+    }
+
+    // A credential reads from one place. Of two, one is never read and nothing
+    // says so: Vault wins over env_vars, env_vars over env_prefix, and any of
+    // them over the file. Two ways of naming variables at once (env_vars and
+    // env_prefix) are left to the service, which may refuse env_prefix always.
+    pub fn one_place_errors(&self, id: &str) -> Vec<String> {
+        let env_prefix = ("env_prefix", self.env_prefix.is_some());
+        let vault_path = ("vault_path", self.vault_path.is_some());
+        let secret_file = ("secret_file", self.secret_file.is_some());
+        if !self.env_vars.is_empty() {
+            let secret_keys = ("secret_keys", !self.secret_keys.is_empty());
+            return [vault_path, secret_file, secret_keys]
+                .into_iter()
+                .filter(|(_, set)| *set)
+                .map(|(key, _)| {
+                    format!(
+                        "Credential '{id}' sets {key} beside env_vars — a credential reads \
+                         from one place: env_vars names each variable, so keep it or {key}, \
+                         not both"
+                    )
+                })
+                .collect();
+        }
+        let places: Vec<&str> = [vault_path, env_prefix, secret_file]
+            .into_iter()
+            .filter_map(|(key, set)| set.then_some(key))
+            .collect();
+        if places.len() < 2 {
+            return Vec::new();
+        }
+        vec![format!(
+            "Credential '{id}' reads from {} — a credential reads from one place: \
+             keep one",
+            places.join(" and ")
+        )]
+    }
+}
+
+fn vault_errors(credential: &Credential, id: &str) -> Vec<String> {
+    let mut errors = Vec::new();
+    match &credential.address {
+        None => errors.push(format!(
+            "Credential '{id}' is a Vault but has no address (https://vault.example.com:8200)"
+        )),
+        Some(a) if !(a.starts_with("https://") || a.starts_with("http://")) => errors.push(
+            format!("Credential '{id}': address '{a}' must be an http:// or https:// address"),
+        ),
+        Some(_) => {}
+    }
+    for field in credential.env_vars.keys().filter(|f| *f != "token") {
+        errors.push(format!(
+            "Credential '{id}': env_vars.{field} is not a field of a Vault — the only \
+             one is `token`, the variable holding its token"
+        ));
+    }
+    match (
+        credential.env_vars.contains_key("token"),
+        credential.kubernetes_role.is_some(),
+    ) {
+        (true, true) => errors.push(format!(
+            "Credential '{id}' logs in to Vault both with env_vars.token and \
+             kubernetes_role — keep one"
+        )),
+        (false, false) => errors.push(format!(
+            "Credential '{id}' has no way to log in to Vault: set env_vars: {{token: \
+             <VAR>}} or kubernetes_role"
+        )),
+        _ => {}
+    }
+    for (key, set) in [
+        ("vault_path", credential.vault_path.is_some()),
+        ("vault", credential.vault.is_some()),
+        ("env_prefix", credential.env_prefix.is_some()),
+        ("secret_file", credential.secret_file.is_some()),
+        ("secret_keys", !credential.secret_keys.is_empty()),
+        ("file_keys", !credential.file_keys.is_empty()),
+    ] {
+        if set {
+            errors.push(format!(
+                "Credential '{id}' is a Vault and sets {key}, which only the \
+                 credentials reading from a Vault use"
+            ));
+        }
+    }
+    if credential.timeout_seconds == Some(0) {
+        errors.push(format!(
+            "Credential '{id}': timeout_seconds 0 would fail every request to this \
+             Vault — give it a bound in seconds (default 10)"
+        ));
+    }
+    if credential.jwt_path.is_some() && credential.kubernetes_role.is_none() {
+        errors.push(format!(
+            "Credential '{id}' sets jwt_path without kubernetes_role — it is only \
+             read for Kubernetes auth"
+        ));
+    }
+    errors
+}
+
+// The ids of the items that use a credential, sorted, so a page and a diff of it
+// are stable. What an item is, and how it names a credential, is the service's:
+// `ids_where(&projects, |p| p.credential.as_deref() == Some(id))`.
+pub fn ids_where<T>(items: &HashMap<String, T>, uses: impl Fn(&T) -> bool) -> Vec<String> {
+    let mut ids: Vec<String> = items
+        .iter()
+        .filter(|(_, item)| uses(item))
+        .map(|(id, _)| id.clone())
+        .collect();
+    ids.sort();
+    ids
 }
 
 // A credential's name as the part of a variable name its fields are also
@@ -263,5 +421,164 @@ mod tests {
         assert!(file.env_var_names().is_empty());
         let paths = credential("type: ssh_key\nfile_keys:\n  ssh_key: /run/id_rsa\n");
         assert_eq!(paths.backend(), "files");
+    }
+
+    #[test]
+    fn declared_fields_are_what_the_configuration_names() {
+        let env = credential("type: token\nenv_vars:\n  username: U\n  password: P\n");
+        assert_eq!(env.declared_fields(), ["password", "username"]);
+        let file = credential("type: token\nsecret_file: /f.json\nsecret_keys:\n  token: T\n");
+        assert_eq!(file.declared_fields(), ["token"]);
+        // Every field of the secret: only Vault knows which.
+        let whole = credential("type: token\nvault: v\nvault_path: a/b\n");
+        assert!(whole.declared_fields().is_empty());
+    }
+
+    #[test]
+    fn a_vault_with_an_address_and_one_login_is_right() {
+        for login in [
+            "env_vars:\n  token: T\n",
+            "kubernetes_role: r\njwt_path: /jwt\n",
+        ] {
+            let c = credential(&format!("type: vault\naddress: https://v\n{login}"));
+            assert_eq!(c.connection_errors("v"), Vec::<String>::new());
+        }
+    }
+
+    #[test]
+    fn a_vault_without_an_address_or_a_login_is_refused() {
+        assert_eq!(
+            credential("type: vault\n").connection_errors("v"),
+            [
+                "Credential 'v' is a Vault but has no address (https://vault.example.com:8200)",
+                "Credential 'v' has no way to log in to Vault: set env_vars: {token: <VAR>} or \
+                 kubernetes_role",
+            ]
+        );
+    }
+
+    #[test]
+    fn everything_wrong_with_a_vault_is_said_at_once() {
+        let c = credential(
+            "type: vault\naddress: vault:8200\nkubernetes_role: r\ntimeout_seconds: 0\n\
+             env_vars:\n  token: T\n  user: U\nvault_path: a/b\nvault: w\nenv_prefix: P\n\
+             secret_file: /f\nsecret_keys:\n  a: A\nfile_keys:\n  k: /k\n",
+        );
+        let beside = |key: &str| {
+            format!(
+                "Credential 'v' is a Vault and sets {key}, which only the credentials reading \
+                 from a Vault use"
+            )
+        };
+        assert_eq!(
+            c.connection_errors("v"),
+            [
+                "Credential 'v': address 'vault:8200' must be an http:// or https:// address"
+                    .to_string(),
+                "Credential 'v': env_vars.user is not a field of a Vault — the only one is \
+                 `token`, the variable holding its token"
+                    .to_string(),
+                "Credential 'v' logs in to Vault both with env_vars.token and kubernetes_role — \
+                 keep one"
+                    .to_string(),
+                beside("vault_path"),
+                beside("vault"),
+                beside("env_prefix"),
+                beside("secret_file"),
+                beside("secret_keys"),
+                beside("file_keys"),
+                "Credential 'v': timeout_seconds 0 would fail every request to this Vault — \
+                 give it a bound in seconds (default 10)"
+                    .to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_jwt_path_needs_kubernetes_auth() {
+        let c = credential("type: vault\naddress: http://v\njwt_path: /j\nenv_vars:\n  token: T\n");
+        assert_eq!(
+            c.connection_errors("v"),
+            [
+                "Credential 'v' sets jwt_path without kubernetes_role — it is only read for \
+              Kubernetes auth"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_login_has_none_of_the_settings_of_a_vault() {
+        let c = credential(
+            "type: token\naddress: https://v\nmount: m\nkubernetes_role: r\njwt_path: /j\n\
+             timeout_seconds: 1\ncache_ttl_seconds: 1\nvault: w\n",
+        );
+        let errors = c.connection_errors("c");
+        assert_eq!(errors.len(), 7, "{errors:?}");
+        assert_eq!(
+            errors[0],
+            "Credential 'c' sets address, which only a `type: vault` credential uses"
+        );
+        assert_eq!(
+            errors[6],
+            "Credential 'c' names vault 'w' but no vault_path to read there"
+        );
+    }
+
+    #[test]
+    fn a_login_that_reads_from_one_place_is_right() {
+        for place in ["env_vars:\n  token: T\n", "vault: v\nvault_path: a/b\n"] {
+            let c = credential(&format!("type: token\n{place}"));
+            assert!(c.connection_errors("c").is_empty());
+            assert!(c.one_place_errors("c").is_empty());
+        }
+    }
+
+    #[test]
+    fn another_place_beside_env_vars_is_refused() {
+        let c = credential(
+            "type: token\nenv_vars:\n  token: T\nvault_path: a/b\nsecret_file: /f.json\n\
+             secret_keys:\n  token: K\n",
+        );
+        let beside = |key: &str| {
+            format!(
+                "Credential 'c' sets {key} beside env_vars — a credential reads from one place: \
+                 env_vars names each variable, so keep it or {key}, not both"
+            )
+        };
+        assert_eq!(
+            c.one_place_errors("c"),
+            [
+                beside("vault_path"),
+                beside("secret_file"),
+                beside("secret_keys")
+            ]
+        );
+    }
+
+    #[test]
+    fn the_older_forms_read_from_one_place_too() {
+        let c = credential(
+            "type: token\nvault_path: a/b\nenv_prefix: GH\nsecret_file: /f.json\n\
+             secret_keys:\n  token: TOKEN\n",
+        );
+        assert_eq!(
+            c.one_place_errors("c"),
+            [
+                "Credential 'c' reads from vault_path and env_prefix and secret_file — a \
+              credential reads from one place: keep one"
+            ]
+        );
+        let one = credential("type: token\nvault: v\nvault_path: a/b\n");
+        assert!(one.one_place_errors("c").is_empty());
+    }
+
+    #[test]
+    fn the_items_that_use_a_credential_are_sorted() {
+        let items = HashMap::from([
+            ("b".to_string(), Some("cred")),
+            ("a".to_string(), Some("cred")),
+            ("c".to_string(), None),
+        ]);
+        assert_eq!(ids_where(&items, |used| *used == Some("cred")), ["a", "b"]);
     }
 }

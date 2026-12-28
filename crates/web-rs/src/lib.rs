@@ -14,6 +14,8 @@
 // - `pages`: the browsable API, a page instead of JSON when a browser asks
 // - `login`: the sign-in form, by API key or directory account, and sign-out
 // - `site`: what those pages know of the service (its name, its cookies)
+// - `router`: everything around the routes, sign-in and layers, in one order
+// - `credentials`: the credentials a service lists, never with a value
 // - `url`: escaping a value for a query string, and the local-path rule
 //
 // Who a caller is comes from auth-rs (API keys and browser sessions), so
@@ -21,9 +23,11 @@
 // type, as auth-rs's own types are.
 
 pub mod audit;
+pub mod credentials;
 pub mod error;
 pub mod login;
 pub mod pages;
+pub mod router;
 pub mod site;
 pub mod spec;
 pub mod ui_assets;

@@ -1,12 +1,15 @@
 # Web
 
 How a service uses the `web-rs` crate: the error type its handlers return, the audit events, serving
-its web UI, and the route help its browsable pages read from the OpenAPI document.
+its web UI, the layers around its routes, the list of its credentials, and the route help its
+browsable pages read from the OpenAPI document.
 
 - [Depending on the crate](#depending-on-the-crate)
 - [Errors](#errors)
 - [Audit events](#audit-events)
 - [Serving the web UI](#serving-the-web-ui)
+- [The router](#the-router)
+- [The list of credentials](#the-list-of-credentials)
 - [Route help from the OpenAPI document](#route-help-from-the-openapi-document)
 - [The service's Site](#the-services-site)
 - [Browsable pages](#browsable-pages)
@@ -19,8 +22,8 @@ its web UI, and the route help its browsable pages read from the OpenAPI documen
 A service names a release tag of this repository in its `Cargo.toml`, with the same tag for every crate.
 
 ```toml
-web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
-auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
+web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
+auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
 ```
 
 Both lines name the same tag: the types the UI gate and the audit events take are `auth-rs` types,
@@ -105,6 +108,90 @@ both an API route and an app page, such as `/metrics`: a browser gets the app, a
 
 ---
 
+## The router
+
+`router::App` puts together a service's routes and everything around them, always in the same order.
+
+```rust
+impl LiveSettings for AppState {
+    fn max_body_bytes(&self) -> usize {
+        self.config().max_body_bytes
+    }
+    fn cors_allowed_origins(&self) -> Vec<String> {
+        self.config().cors_allowed_origins.clone()
+    }
+}
+
+App {
+    site: site(),
+    api_keys,
+    sessions: Arc::clone(&state.sessions),
+    browser: Some(BrowserUi { assets_dir, session_ttl }), // None: nothing for browsers
+    api: Router::new().route("/api/v1/items", get(list_items)),
+    public: Router::new().route("/healthz", get(healthz)),
+    metrics: get(metrics),
+    login: get(login_form).post(login_submit),
+}
+.into_router(state, middleware::from_fn(track_requests))
+```
+
+The service gives its own routes, and the crate adds these:
+
+| Path | What answers |
+|---|---|
+| `/metrics` | The `metrics` handler, or the app's page for a browser when a UI is served |
+| `/api/v1/login` | The `login` handlers, with `browser` only |
+| `/api/v1/logout`, `/api/v1/session/extend` | Sign-out and "stay signed in", with `browser` only |
+| `/swagger-ui`, `/api-docs/openapi.json` | The document of the `Site`, without syntax highlighting |
+| `/` | The web UI, or a redirect to the documentation when there is none |
+| Anything else | The web UI, which keeps an unknown API path a JSON 404. Without a UI, a plain 404 |
+
+A request goes through the layers in this order, and its response comes back through them in reverse:
+
+1. The request id: `x-request-id` is kept when the client sent one, and is `req-<n>` otherwise.
+2. The trace: a span with the method, the address, the id and the name of the key, and one line per response.
+3. The id is copied to the response.
+4. Compression, for a client that accepts gzip.
+5. The layer given to `into_router`, which measures the request without the time of the compression.
+6. CORS, with the origins of the moment. No origins means no CORS headers.
+7. The body limit of the moment. A larger body is a 413 that names `server.max_body_bytes`.
+8. For `api` only: the browsable pages, the forms of a browser, and the API key or session.
+
+`LiveSettings` is asked on every request, so a reload changes both settings without a new router.
+
+---
+
+## The list of credentials
+
+`credentials::list` says where the secrets of each credential come from and if they resolve, never a value.
+
+```rust
+#[derive(Serialize, ToSchema)]
+pub struct CredentialInfo {
+    pub name: String,
+    #[serde(flatten)]
+    #[schema(inline)]
+    pub details: CredentialDetails,
+    pub used_by: Vec<String>, // the service's own
+}
+
+let listed = web_rs::credentials::list(&config.credentials, secrets, cache_ttl_seconds).await;
+let infos: Vec<CredentialInfo> = listed
+    .into_iter()
+    .map(|(id, _, details)| CredentialInfo {
+        name: id.clone(),
+        details,
+        used_by: ids_where(&config.projects, |p| p.credential.as_deref() == Some(id)),
+    })
+    .collect();
+```
+
+The list is sorted by id. The last argument is the deprecated `secrets.cache_ttl_seconds`: while it is
+set, it is the cache shown for every Vault, because it is the one in effect. A service without that key
+passes `None`. The route is for admins only: a map of where every secret lives is not for every key.
+
+---
+
 ## Route help from the OpenAPI document
 
 `Spec` answers questions about the service's routes from its OpenAPI document, so the help a page shows and the published contract cannot drift.
@@ -119,6 +206,7 @@ let spec = SPEC.get_or_init(|| Spec::new(ApiDoc::openapi()));
 | `lookup(path, method)` | The route a concrete path matched: template, methods, description, parameters, responses |
 | `is_gettable(path)` | Whether the path is a GET route, so a breadcrumb can link it |
 | `accepts_limit(path)` | Whether the GET route takes `limit`, so a page can offer paging |
+| `document()` | The document itself, to publish it |
 | `actions(template)` | What a page can offer to do: the route's own writes, and a POST one segment below |
 
 A template matches segment by segment, the way axum's router does, and the most specific template

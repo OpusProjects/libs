@@ -5,12 +5,14 @@ login needs. The principle every service follows: **configuration never holds a 
 
 A credential describes *where* each value lives, and the infrastructure (env vars, mounted files,
 Vault) delivers it. The YAML fields a person writes are documented in each service's own docs
-(`docs/secrets.md` in unified-api and unified-gitops); this page is the crate behind them.
+(`docs/secrets.md`); this page is the crate behind them.
 
 - [Modules](#modules)
 - [The credential item](#the-credential-item)
+- [Checking a credential](#checking-a-credential)
 - [Building the chain](#building-the-chain)
 - [Resolution and caching](#resolution-and-caching)
+- [Several credentials for a script](#several-credentials-for-a-script)
 - [Reloading](#reloading)
 - [Testing with the mock](#testing-with-the-mock)
 
@@ -22,17 +24,18 @@ The crate is a port, its adapters, and the one function that wires them together
 
 | Module | What it holds |
 |---|---|
-| `credential` | `Credential` and `CredentialType`, as the YAML declares them; `delivery_id`, `variable_part` |
+| `credential` | `Credential` and `CredentialType`, as the YAML declares them, with their checks; `delivery_id`, `variable_part`, `ids_where` |
 | `port` | `SecretsPort` (resolve a credential id to its values), `SecretsSwapPort`, `SecretsError` |
 | `env` | `EnvSecrets`: environment variables (`env_vars`, or the deprecated `env_prefix`) and JSON files |
 | `vault` | `VaultSecrets` and `VaultConfig`: KV v2 over HTTP, token or Kubernetes auth |
 | `cache` | `CachedSecrets`: a TTL in front of any `SecretsPort`; errors are never cached |
 | `reloadable` | `ReloadableSecrets`: a chain that a configuration reload can replace |
 | `chain` | `build_chain` and `SecretsConfig`, the deprecated `secrets:` block of `config.yaml` |
+| `delivery` | `check`, whether a credential resolves; `resolve_credentials`, the fields of several in one map |
 | `mock` | `MockSecrets`, the test double |
 
 The names a service uses most are re-exported at the crate root: `secrets_rs::{Credential,
-CredentialType, SecretsPort, SecretsError, SecretsConfig, build_chain}`.
+CredentialType, SecretsPort, SecretsError, SecretsConfig, build_chain, check, resolve_credentials}`.
 
 ---
 
@@ -45,16 +48,42 @@ and cache keys use. The two labels are for people, and each service fills the on
 
 | Field | Filled by | Used by |
 |---|---|---|
-| `name` | unified-api's loader: the item's `description`, falling back to its identity | unified-api's credentials API |
-| `description` | the YAML as written | unified-gitops' credentials API |
+| `name` | a loader that wants a label: the item's `description`, or its identity | a service that shows a label |
+| `description` | the YAML as written | a service that shows the text as it is |
 
-Both default, so the YAML a person writes is the same for either service. What a credential may
-combine (`env_vars` beside a `vault_path`, a Vault without an address) is checked by each service
-when it loads its configuration, in the service's own words.
+Both default, so the YAML a person writes is the same for either service. What a
+credential may combine is in [Checking a credential](#checking-a-credential).
 
 `backend()` says where the values are read from (`vault`, `env`, `file`, or `files` for a credential
 made only of `file_keys`), and `env_var_names()` lists the variables an env credential reads, spelled
-exactly as the resolver reads them.
+exactly as the resolver reads them. `declared_fields()` lists the fields it delivers, as far as the
+configuration says: a Vault path or a file read without `secret_keys` delivers what only they know.
+
+---
+
+## Checking a credential
+
+Two checks return what is wrong as texts, for a service to refuse its configuration with.
+
+| Method | What it refuses |
+|---|---|
+| `connection_errors(id)` | A `type: vault` without an address or with zero or two ways to log in; a login with a Vault's settings |
+| `one_place_errors(id)` | A credential that names two places to read from, where one would be ignored in silence |
+
+A `type: vault` credential has no other checks. For the rest, a service adds its own between the two:
+
+```rust
+let mut errors = credential.connection_errors(id);
+if credential.credential_type == CredentialType::Vault {
+    return errors;
+}
+// ... what only this service refuses, such as env_prefix ...
+errors.extend(credential.one_place_errors(id));
+```
+
+`secrets_rs::check(secrets, id)` asks whether a credential resolves right now. It answers `None` when it
+does, and otherwise what is missing. `credential::ids_where(&items, uses)` lists, sorted, the items that
+use one, so a page can say what would break without it.
 
 ---
 
@@ -95,6 +124,23 @@ every source, so its values are reused for `cache_ttl_seconds` — which is also
 A failed resolution is never cached: the next one asks again. The error names the credential and
 what was missing (`Env var 'D42_PASSWORD' not set`), and a service reports it where the run that
 needed it failed.
+
+---
+
+## Several credentials for a script
+
+`resolve_credentials` resolves a list of ids and joins their fields in one map, for a script given them all.
+
+```rust
+let fields = secrets_rs::resolve_credentials(secrets, &ids).await?;
+// cred-vcenter-aa1's username: fields["vcenter_aa1_username"], and fields["username"] if it is the only one
+```
+
+- **Every field is there as `<id>_<field>`**, with the id as `delivery_id` writes it
+- **The bare `<field>` is there only when one credential has it**, so none wins in silence
+- **A field already named after its credential** is not prefixed twice
+- **Two values for one variable** are an error that names both
+- **A credential that fails** is an error that names it, and nothing is returned
 
 ---
 
