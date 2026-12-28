@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.7.0](https://github.com/OpusProjects/libs/compare/v0.6.0...v0.7.0) (2026-12-28)
+
+
+### Added
+
+* add connectors-rs, which runs the scripts of a service ([#16](https://github.com/OpusProjects/libs/issues/16)) ([0aac558](https://github.com/OpusProjects/libs/commit/0aac558d25ff940c36f1f91f818ce4c782349488))
+* add metrics-rs, which counts requests and answers /metrics ([#19](https://github.com/OpusProjects/libs/issues/19)) ([ee14560](https://github.com/OpusProjects/libs/commit/ee14560fb3b929b3b955af1712b283d94a44cf29))
+* add projects-rs, which pulls the git projects of a service ([#18](https://github.com/OpusProjects/libs/issues/18)) ([faad0bb](https://github.com/OpusProjects/libs/commit/faad0bb57483a6faf89c8ac83e1ea708e9bdbaf5))
+* build the Python virtual environment of a project ([#20](https://github.com/OpusProjects/libs/issues/20)) ([e0eb384](https://github.com/OpusProjects/libs/commit/e0eb384910d3f27f62c66073e05331cbf0283427))
+* resolve API keys and name roles in auth-rs ([#21](https://github.com/OpusProjects/libs/issues/21)) ([78bc304](https://github.com/OpusProjects/libs/commit/78bc3043083a3f6ab04084707f10bf3d481422a3))
+* share the router around the routes and the list of credentials ([#23](https://github.com/OpusProjects/libs/issues/23)) ([daed09a](https://github.com/OpusProjects/libs/commit/daed09a32c8b13343b3c89c57918caf65e697a57))
+
+
+### Fixed
+
+* complete a virtual environment that was cut off ([#22](https://github.com/OpusProjects/libs/issues/22)) ([e8a08e9](https://github.com/OpusProjects/libs/commit/e8a08e9511b884764648dc1eb3a3c0333c2f649f))
+
 ## [0.6.0](https://github.com/OpusProjects/libs/compare/v0.5.0...v0.6.0) (2026-12-27)
 
 
