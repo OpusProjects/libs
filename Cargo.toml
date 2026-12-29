@@ -14,6 +14,7 @@ members = [
     "crates/connectors-rs",
     "crates/projects-rs",
     "crates/metrics-rs",
+    "crates/cron-rs",
 ]
 
 [workspace.package]
