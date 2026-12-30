@@ -1,0 +1,16 @@
+[package]
+name = "redact-rs"
+description = "Hides secret values in what a program prints: in a text, in output that arrives in pieces, and in addresses with a login in them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+# Consumed by git tag from the services that use it, never published to
+# crates.io
+publish = false
+
+# No dependencies: the search is written here (see automaton.rs for why), and
+# whoever hides a secret should not have to trust much code with it.
+[dependencies]

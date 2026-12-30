@@ -10,8 +10,9 @@ Libs holds what several services need and none should own: reading a credential,
 in, answering on the web, looking after a configuration folder, keeping a git checkout up to date,
 sending an HTTP request, telling other systems what happened, writing the log, running scripts,
 knowing how each pull went, counting requests, running jobs on other hosts, telling when a cron
-expression runs next, and telling when a recurrence rule runs next. A fix lands in every service
-that uses it at once instead of being copied from one to the next.
+expression runs next, telling when a recurrence rule runs next, and hiding secrets in what is
+printed. A fix lands in every service that uses it at once instead of being copied from one to the
+next.
 
 The crates live in one workspace and are released together under one tag. A service depends on the
 ones it needs, and compiles nothing of the others.
@@ -32,6 +33,7 @@ ones it needs, and compiles nothing of the others.
 | `ssh-rs` | Runs commands and scripts on other hosts over SSH, with limits that hold on the host |
 | `cron-rs` | Reads cron expressions, checks them when the configuration loads, and finds their next times |
 | `rrule-rs` | Reads recurrence rules (RFC 5545), checks them when the configuration loads, and finds their next times |
+| `redact-rs` | Hides secret values in a text, and in output that arrives in pieces |
 
 ---
 
@@ -61,6 +63,7 @@ ones it needs, and compiles nothing of the others.
 - **Jobs over SSH**: checked host keys, jump hosts, `sudo`, time limits and stopping, on Linux and Windows
 - **Cron schedules**: a wrong one fails the load, in UTC or a time zone, with clock changes defined
 - **Recurrence rules**: every other week, the last working day, ten times; checked at load
+- **Secrets out of the output**: values hidden also when they are split over several pieces of it
 - **Pinned by tag**: a service depends on a `vX.Y.Z` tag of this repository, never on `main`
 
 ---
@@ -83,6 +86,7 @@ ones it needs, and compiles nothing of the others.
 | [SSH](docs/ssh.md) | `ssh-rs`: signing in, host keys, commands, jobs with a time limit, and stopping them |
 | [Cron](docs/cron.md) | `cron-rs`: the expressions, their next times, time zones, clock changes |
 | [Rrule](docs/rrule.md) | `rrule-rs`: the rules, their start, their next times, dates left out, clock changes |
+| [Redact](docs/redact.md) | `redact-rs`: hiding values in a text or a stream, which ones, addresses with a login |
 | [Development](docs/development.md) | The workspace, the CI gates, the tests, and using a local copy in a service |
 | [Releasing](docs/releasing.md) | How release-please cuts a version, and how a service moves to it |
 

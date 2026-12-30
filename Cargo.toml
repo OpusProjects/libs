@@ -17,6 +17,7 @@ members = [
     "crates/ssh-rs",
     "crates/cron-rs",
     "crates/rrule-rs",
+    "crates/redact-rs",
 ]
 
 [workspace.package]
