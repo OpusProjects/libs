@@ -30,7 +30,8 @@ crates/
 ├── connectors-rs/src/        # script, venv, environment, redact
 ├── projects-rs/src/          # checkout, health, defaults
 ├── metrics-rs/src/           # recorder, requests, process, access
-└── ssh-rs/src/               # connect, known_hosts, run, script, job, windows
+├── ssh-rs/src/               # connect, known_hosts, run, script, job, windows
+└── cron-rs/src/              # one file: the expression, its next times, the time zones
 docs/                         # this documentation, one page per crate
 release-please-config.json    # release-please: version files, changelog sections
 .release-please-manifest.json # the last released version
@@ -38,11 +39,11 @@ release-please-config.json    # release-please: version files, changelog section
 
 `config-rs` depends on `web-rs` (its errors and audit events) and on `auth-rs` (who a caller is, the
 API keys a reload swaps), `web-rs` on `auth-rs` and `secrets-rs` (the credentials it lists), and
-`auth-rs` on `secrets-rs` (the LDAP bind credential), never the reverse. `http-rs`
-depends on `secrets-rs` too, for the credentials a request reads, and `webhooks-rs` on both.
-`projects-rs` depends on `git-rs` and `secrets-rs`, and `metrics-rs` on `auth-rs` (who may read the
-page). `git-rs`, `logs-rs`, `connectors-rs` and `ssh-rs` depend on none of them. A service that only needs
-secrets, git, the log or scripts depends on that crate alone.
+`auth-rs` on `secrets-rs` (the LDAP bind credential), never the reverse. `http-rs` depends on
+`secrets-rs` too, for the credentials a request reads, and `webhooks-rs` on both. `projects-rs`
+depends on `git-rs` and `secrets-rs`, and `metrics-rs` on `auth-rs` (who may read the page).
+`git-rs`, `logs-rs`, `connectors-rs`, `ssh-rs` and `cron-rs` depend on none of them. A service that
+only needs secrets, git, the log or scripts depends on that crate alone.
 
 ---
 
@@ -66,18 +67,19 @@ than their pinned toolchain must fail here, not in their builds.
 A service names a release tag of this repository in its `Cargo.toml`, one line per crate it uses.
 
 ```toml
-secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
-auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
-web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
-config-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
-git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
-http-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
-webhooks-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
-logs-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
-connectors-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
-projects-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
-metrics-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
-ssh-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
+secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+config-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+http-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+webhooks-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+logs-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+connectors-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+projects-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+metrics-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+ssh-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+cron-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
 ```
 
 Every line names the same tag: the crates are released together, and two releases of a crate are two
@@ -107,6 +109,7 @@ connectors-rs = { path = "../libs/crates/connectors-rs" }
 projects-rs = { path = "../libs/crates/projects-rs" }
 metrics-rs = { path = "../libs/crates/metrics-rs" }
 ssh-rs = { path = "../libs/crates/ssh-rs" }
+cron-rs = { path = "../libs/crates/cron-rs" }
 ```
 
 Then run the service's own gates (`cargo clippy --all-targets -- -D warnings` and `cargo test`):
@@ -136,6 +139,8 @@ New code goes in the crate whose job it is, with its tests beside it.
   stays in the service.
 - **What every service measures of itself:** `metrics-rs`. The numbers of what it does stay in the service.
 - **How something runs on another host:** `ssh-rs`. What to run, where and when stays in the service.
+- **How a cron expression is read, and when it runs next:** `cron-rs`. Waiting for that time, and what
+  runs then, stays in the service.
 - **How the log is written:** `logs-rs`. What is logged, and when, stays where it happens.
 - **Something new that two services need:** a crate of its own under `crates/`, with a page in `docs/`.
 - **Anything one service needs and the others do not:** in that service, not here.
@@ -164,14 +169,15 @@ Every line of the crates runs in a test, and the `test` check fails a pull reque
 | `projects-rs/tests/` | Pulls that overlap, hang or fail, with a git that is told what to do, and their metrics |
 | `metrics-rs/tests/` | A small service that counts its requests, and the page that a scraper reads |
 | `ssh-rs/tests/` | A real SSH server inside the test that runs what it is sent: sessions, jobs and their ends |
+| `cron-rs/src/lib.rs` | Expressions, right and wrong, and their times on the days the clocks change in Madrid |
 
 The suite needs `git`, `pgrep`, `timeout` and a `python3` with `venv`, and no directory, Vault, SSH
 server or network. The two `no_*` files are their own test binaries because each changes `PATH` for
 the whole process. Test code under `tests/` is not counted by `cargo llvm-cov`, which is why the fakes and helpers live there.
 
 ```bash
-cargo llvm-cov --workspace --summary-only          # the number CI checks (lines: 100%)
-cargo llvm-cov --workspace --html --open           # which lines a change left uncovered
+cargo llvm-cov --workspace --all-features --summary-only    # the number CI checks (lines: 100%)
+cargo llvm-cov --workspace --all-features --html --open     # which lines a change left uncovered
 ```
 
 Two habits keep the number honest. A value logged as a field is computed into a local first

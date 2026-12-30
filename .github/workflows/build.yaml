@@ -46,7 +46,10 @@ jobs:
 
       - run: cargo fmt --check
 
-      - run: cargo clippy --workspace --all-targets -- -D warnings
+      # --all-features here and in the tests: code behind a feature is code too.
+      # The MSRV check below runs without them, so a crate that no longer builds
+      # on its own defaults fails there.
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
       # The workspace's rust-version is the services' MSRV: they pin these
       # crates, so a language feature newer than their toolchain must fail
@@ -75,7 +78,7 @@ jobs:
       - name: tests + coverage (every line)
         run: |
           set -o pipefail
-          cargo llvm-cov --workspace --fail-under-lines 100 --summary-only --show-missing-lines | tee coverage.txt
+          cargo llvm-cov --workspace --all-features --fail-under-lines 100 --summary-only --show-missing-lines | tee coverage.txt
           {
             echo '### Coverage'
             echo '```'

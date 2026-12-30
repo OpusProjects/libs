@@ -1,0 +1,31 @@
+[package]
+name = "cron-rs"
+description = "Cron expressions for services: checked when the configuration loads, and their next times in UTC or in a time zone"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+# Consumed by git tag from the services that use it, never published to
+# crates.io
+publish = false
+
+[features]
+# Schedules in a time zone by its name, such as Europe/Madrid. Off by default:
+# it compiles the whole time zone database in, and UTC needs none of it.
+zones = ["jiff/tzdb-bundle-always"]
+
+[dependencies]
+# Reads the expressions and finds their times. On jiff instead of its default
+# chrono, which is flagged unmaintained (RUSTSEC-2026-0543). 5.1 is the first
+# that refuses every empty list entry and accepts @midnight.
+croner = { version = "5.1", default-features = false, features = ["jiff"] }
+# The instants and time zones of the API. The same major as croner's, since
+# they are handed to it. "std" for the clock, and no time zone database.
+jiff = { version = "1.0", default-features = false, features = ["std"] }
+serde.workspace = true
+
+# [dev-dependencies] = compiled only for tests
+[dev-dependencies]
+serde_json.workspace = true
