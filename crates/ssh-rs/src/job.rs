@@ -225,7 +225,7 @@ fn as_user(user: Option<&str>, line: &str) -> String {
 const LAUNCHER: &str = r#"id=$1; first=$2; size=$3; limit=$4; grace=$5; shift 5
 say() { printf "\036%s %s\n" "$id" "$*" >&2; }
 refuse() { say refused "$*"; exit 126; }
-for c in timeout head tail wc mkdir cat rm date; do
+for c in timeout head tail wc tr mkdir cat rm date; do
 command -v "$c" >/dev/null 2>&1 || refuse "the host has no $c command"
 done
 timeout -k 1 9 true >/dev/null 2>&1 || refuse "the timeout command of the host has no -k option"
