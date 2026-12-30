@@ -9,8 +9,9 @@ The libraries our web services share, written in Rust.
 Libs holds what several services need and none should own: reading a credential, signing a person
 in, answering on the web, looking after a configuration folder, keeping a git checkout up to date,
 sending an HTTP request, telling other systems what happened, writing the log, running scripts,
-knowing how each pull went, counting requests, and telling when a recurrence rule runs next. A fix
-lands in every service that uses it at once instead of being copied from one to the next.
+knowing how each pull went, counting requests, running jobs on other hosts, telling when a cron
+expression runs next, and telling when a recurrence rule runs next. A fix lands in every service
+that uses it at once instead of being copied from one to the next.
 
 The crates live in one workspace and are released together under one tag. A service depends on the
 ones it needs, and compiles nothing of the others.
@@ -28,6 +29,8 @@ ones it needs, and compiles nothing of the others.
 | `connectors-rs` | Runs the scripts that connect a service to a system, with limits and no leaks |
 | `projects-rs` | Pulls the git projects of a service one at a time, and remembers how each pull went |
 | `metrics-rs` | Counts and times the requests of a service, and answers `/metrics` for Prometheus |
+| `ssh-rs` | Runs commands and scripts on other hosts over SSH, with limits that hold on the host |
+| `cron-rs` | Reads cron expressions, checks them when the configuration loads, and finds their next times |
 | `rrule-rs` | Reads recurrence rules (RFC 5545), checks them when the configuration loads, and finds their next times |
 
 ---
@@ -55,6 +58,8 @@ ones it needs, and compiles nothing of the others.
 - **Scripts in any language**: a clean environment, a time limit, and errors without secrets
 - **Pulls you can explain**: who started each one, how it ended, which commits, the last 50 kept
 - **Metrics for Prometheus**: requests by route, the memory and CPU of the process, open or behind a key
+- **Jobs over SSH**: checked host keys, jump hosts, `sudo`, time limits and stopping, on Linux and Windows
+- **Cron schedules**: a wrong one fails the load, in UTC or a time zone, with clock changes defined
 - **Recurrence rules**: every other week, the last working day, ten times; checked at load
 - **Pinned by tag**: a service depends on a `vX.Y.Z` tag of this repository, never on `main`
 
@@ -75,6 +80,8 @@ ones it needs, and compiles nothing of the others.
 | [Connectors](docs/connectors.md) | `connectors-rs`: running a script, what it sees, its limits, errors and paths |
 | [Projects](docs/projects.md) | `projects-rs`: one pull of a checkout, its lock, the health and the history |
 | [Metrics](docs/metrics.md) | `metrics-rs`: the recorder, the requests, the process, who may read `/metrics` |
+| [SSH](docs/ssh.md) | `ssh-rs`: signing in, host keys, commands, jobs with a time limit, and stopping them |
+| [Cron](docs/cron.md) | `cron-rs`: the expressions, their next times, time zones, clock changes |
 | [Rrule](docs/rrule.md) | `rrule-rs`: the rules, their start, their next times, dates left out, clock changes |
 | [Development](docs/development.md) | The workspace, the CI gates, the tests, and using a local copy in a service |
 | [Releasing](docs/releasing.md) | How release-please cuts a version, and how a service moves to it |
