@@ -23,7 +23,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.8.0"
+version = "0.9.0"
 edition = "2024"
 # MSRV, the same as the services that depend on these crates: a language
 # feature newer than their pinned toolchain must fail here first.

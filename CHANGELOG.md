@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.9.0](https://github.com/OpusProjects/libs/compare/v0.8.0...v0.9.0) (2026-12-30)
+
+
+### Added
+
+* add ascender-rs, a client of the Ascender and AWX API ([#32](https://github.com/OpusProjects/libs/issues/32)) ([4497b46](https://github.com/OpusProjects/libs/commit/4497b4672a4cebadb5928c748abb53f76b0e0e05))
+* add cron-rs, cron schedules and their next times ([#28](https://github.com/OpusProjects/libs/issues/28)) ([8f5e2da](https://github.com/OpusProjects/libs/commit/8f5e2da17a60552615a1da6ffbde114c50ba9ee9))
+* add postgres-rs, a checked connection and a single instance ([#31](https://github.com/OpusProjects/libs/issues/31)) ([b5b68e6](https://github.com/OpusProjects/libs/commit/b5b68e60085c4790e81a4df81dbe2da9d562383d))
+* add redact-rs, hiding secrets in text and streams ([#30](https://github.com/OpusProjects/libs/issues/30)) ([7b1bc02](https://github.com/OpusProjects/libs/commit/7b1bc02392fda8978b13e5b0d3fe1fd20f3aa7d7))
+* add rrule-rs, recurrence rules and their next times ([#29](https://github.com/OpusProjects/libs/issues/29)) ([5b27b35](https://github.com/OpusProjects/libs/commit/5b27b35758b1e31eaf1cc8dcd11fc03627d8c81b))
+* add ssh-rs, commands and jobs on other hosts over SSH ([#27](https://github.com/OpusProjects/libs/issues/27)) ([c3eec42](https://github.com/OpusProjects/libs/commit/c3eec420785330e97fac820d67b7f908f4411b6b))
+
 ## [0.8.0](https://github.com/OpusProjects/libs/compare/v0.7.0...v0.8.0) (2026-12-28)
 
 
