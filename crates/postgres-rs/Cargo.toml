@@ -1,0 +1,29 @@
+[package]
+name = "postgres-rs"
+description = "PostgreSQL for services: the database section of a configuration, a connection that is checked and migrated, and a single instance at work"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+# Consumed by git tag from the services that use it, never published to
+# crates.io
+publish = false
+
+[dependencies]
+serde.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+# [dev-dependencies] = compiled only for tests
+[dev-dependencies]
+serde-saphyr.workspace = true
+tempfile.workspace = true
+# test-util adds virtual time (tokio::time::pause): a server that never answers
+# is given up without waiting for it
+tokio = { workspace = true, features = ["test-util"] }
+# Takes apart the address of the tests' database. Already in the tree through
+# sqlx.
+url = "2"

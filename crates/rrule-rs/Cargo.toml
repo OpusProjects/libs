@@ -1,0 +1,21 @@
+[package]
+name = "rrule-rs"
+description = "Recurrence rules (RFC 5545) for services: checked when the configuration loads, and their next times in a time zone"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+# Consumed by git tag from the services that use it, never published to
+# crates.io
+publish = false
+
+[dependencies]
+# The instants and time zones of the API. The same major as occur's, whose
+# times they are.
+jiff = { version = "1.0", default-features = false, features = ["std"] }
+# Reads the rules and finds their times. It brings the time zone database with
+# it, compiled in. Not the rrule crate, which is on chrono, nor jiff-rrule,
+# which reads FREQ=YEARLY;BYMONTHDAY=31 as January alone.
+occur = "0.2.1"

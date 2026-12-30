@@ -41,8 +41,8 @@ Every PR must pass, in this order (run them locally before pushing):
 
 ```bash
 cargo fmt --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features
 ```
 
 ## Design rules
@@ -65,9 +65,10 @@ These crates are libraries that services build on; six rules keep them that way:
    against your branch (see [docs/development.md](docs/development.md#working-on-a-service-against-a-local-copy)).
 
 `config-rs` depends on `web-rs` and `auth-rs`, `web-rs` on `auth-rs` and `secrets-rs`, and
-`auth-rs` and `http-rs` on `secrets-rs`; `webhooks-rs` and `ascender-rs` depend on `http-rs` and
-`secrets-rs`, `projects-rs` on `git-rs` and `secrets-rs`, and `metrics-rs` on `auth-rs`. `git-rs`,
-`logs-rs` and `connectors-rs` depend on none of them. Never the reverse.
+`auth-rs` and `http-rs` on `secrets-rs`; `webhooks-rs` and `ascender-rs` depend on `http-rs`
+and `secrets-rs`, `projects-rs` on `git-rs` and `secrets-rs`, and `metrics-rs` on `auth-rs`.
+`git-rs`, `logs-rs`, `connectors-rs`, `ssh-rs`, `cron-rs`, `rrule-rs`, `redact-rs` and
+`postgres-rs` depend on none of them. Never the reverse.
 
 ## Code comments
 
@@ -86,9 +87,10 @@ services pin and the GitHub Release. See [docs/releasing.md](docs/releasing.md).
 ## Running the test suite
 
 ```bash
-cargo test --workspace    # every crate; needs git, no directory, Vault or network
+cargo test --workspace --all-features    # needs git and a PostgreSQL, no directory, Vault or network
 ```
 
 The Vault, LDAP and web tests talk to fakes on `127.0.0.1` and the git tests to temporary
-repositories, so the suite needs no external services. Every line of the crates runs in a test, and
-CI keeps it that way: see [docs/development.md](docs/development.md#tests-and-coverage).
+repositories. Only `postgres-rs` needs a real server, a throwaway PostgreSQL that `POSTGRES_TEST_URL`
+names. Every line of the crates runs in a test, and CI keeps it that way. Both are explained in
+[docs/development.md](docs/development.md#tests-and-coverage).
