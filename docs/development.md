@@ -29,7 +29,8 @@ crates/
 ├── logs-rs/src/              # one file: the format and the start of the log
 ├── connectors-rs/src/        # script, venv, environment, redact
 ├── projects-rs/src/          # checkout, health, defaults
-└── metrics-rs/src/           # recorder, requests, process, access
+├── metrics-rs/src/           # recorder, requests, process, access
+└── ascender-rs/src/          # runner, port, client
 docs/                         # this documentation, one page per crate
 release-please-config.json    # release-please: version files, changelog sections
 .release-please-manifest.json # the last released version
@@ -38,7 +39,7 @@ release-please-config.json    # release-please: version files, changelog section
 `config-rs` depends on `web-rs` (its errors and audit events) and on `auth-rs` (who a caller is, the
 API keys a reload swaps), `web-rs` on `auth-rs` and `secrets-rs` (the credentials it lists), and
 `auth-rs` on `secrets-rs` (the LDAP bind credential), never the reverse. `http-rs`
-depends on `secrets-rs` too, for the credentials a request reads, and `webhooks-rs` on both.
+depends on `secrets-rs` too, for the credentials a request reads, and `webhooks-rs` and `ascender-rs` on both.
 `projects-rs` depends on `git-rs` and `secrets-rs`, and `metrics-rs` on `auth-rs` (who may read the
 page). `git-rs`, `logs-rs` and `connectors-rs` depend on none of them. A service that only needs
 secrets, git, the log or scripts depends on that crate alone.
@@ -76,6 +77,7 @@ logs-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
 connectors-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
 projects-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
 metrics-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
+ascender-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
 ```
 
 Every line names the same tag: the crates are released together, and two releases of a crate are two
@@ -104,6 +106,7 @@ logs-rs = { path = "../libs/crates/logs-rs" }
 connectors-rs = { path = "../libs/crates/connectors-rs" }
 projects-rs = { path = "../libs/crates/projects-rs" }
 metrics-rs = { path = "../libs/crates/metrics-rs" }
+ascender-rs = { path = "../libs/crates/ascender-rs" }
 ```
 
 Then run the service's own gates (`cargo clippy --all-targets -- -D warnings` and `cargo test`):
@@ -132,6 +135,7 @@ New code goes in the crate whose job it is, with its tests beside it.
 - **How a project is pulled, and what is remembered of it:** `projects-rs`. When to pull, and what follows,
   stays in the service.
 - **What every service measures of itself:** `metrics-rs`. The numbers of what it does stay in the service.
+- **How a job of Ascender or AWX is launched and followed:** `ascender-rs`. Which one, and when, stays in the service.
 - **How the log is written:** `logs-rs`. What is logged, and when, stays where it happens.
 - **Something new that two services need:** a crate of its own under `crates/`, with a page in `docs/`.
 - **Anything one service needs and the others do not:** in that service, not here.
@@ -159,6 +163,7 @@ Every line of the crates runs in a test, and the `test` check fails a pull reque
 | `connectors-rs/tests/` | Real shell scripts: what they see, what they print, and how they are stopped |
 | `projects-rs/tests/` | Pulls that overlap, hang or fail, with a git that is told what to do, and their metrics |
 | `metrics-rs/tests/` | A small service that counts its requests, and the page that a scraper reads |
+| `ascender-rs/tests/` | The client over real HTTP, against a small controller that answers what each test says |
 
 The suite needs `git` and a `python3` with `venv`, and no directory, Vault or network. The two
 `no_*` files are their own test binaries because each changes `PATH` for the whole process. Test code

@@ -1,0 +1,35 @@
+[package]
+name = "ascender-rs"
+description = "A client of the API that Ascender and AWX share: job templates, inventories, launching a job, following it, its output and stopping it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+# Consumed by git tag from the services that use it, never published to
+# crates.io
+publish = false
+
+[dependencies]
+# What carries the requests, with its TLS and proxy rules, and what resolves
+# the credential they are signed in with
+http-rs.workspace = true
+secrets-rs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+# The address of a runner, and query strings, encoded as a browser would.
+# Already in the tree through reqwest.
+url = "2"
+# The same major as the services: a job template and the type of a runner are
+# part of their OpenAPI documents, and a schema only fits the utoipa it was
+# derived for.
+utoipa.workspace = true
+
+# [dev-dependencies] = compiled only for tests
+[dev-dependencies]
+# The controller of the tests: a few answers on 127.0.0.1
+axum.workspace = true
+serde-saphyr.workspace = true
+tokio.workspace = true
