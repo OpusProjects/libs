@@ -41,8 +41,8 @@ Every PR must pass, in this order (run them locally before pushing):
 
 ```bash
 cargo fmt --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features
 ```
 
 ## Design rules
@@ -66,8 +66,9 @@ These crates are libraries that services build on; six rules keep them that way:
 
 `config-rs` depends on `web-rs` and `auth-rs`, `web-rs` on `auth-rs` and `secrets-rs`, and
 `auth-rs` and `http-rs` on `secrets-rs`; `webhooks-rs` depends on `http-rs` and
-`secrets-rs`, `projects-rs` on `git-rs` and `secrets-rs`, and `metrics-rs` on `auth-rs`. `git-rs`,
-`logs-rs`, `connectors-rs` and `postgres-rs` depend on none of them. Never the reverse.
+`secrets-rs`, `projects-rs` on `git-rs` and `secrets-rs`, and `metrics-rs` on `auth-rs`.
+`git-rs`, `logs-rs`, `connectors-rs`, `ssh-rs`, `cron-rs`, `rrule-rs` and `redact-rs` depend
+on none of them. Never the reverse.
 
 ## Code comments
 
@@ -86,6 +87,7 @@ services pin and the GitHub Release. See [docs/releasing.md](docs/releasing.md).
 ## Running the test suite
 
 ```bash
+cargo test --workspace --all-features    # every crate; needs git, no directory, Vault or network
 cargo test --workspace    # every crate; needs git and a PostgreSQL, no directory, Vault or network
 ```
 

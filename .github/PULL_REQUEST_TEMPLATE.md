@@ -19,7 +19,7 @@ e.g. `feat!: ...`).
 
 ## Checklist
 
-- [ ] `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` pass locally
+- [ ] `cargo fmt --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `cargo test --workspace --all-features` pass locally
 - [ ] Tests added or updated for the change
 - [ ] Docs updated (`README.md`, `docs/`) if behavior or config changed
 - [ ] The title reads as a CHANGELOG line for users (it becomes one: see `docs/releasing.md`)
