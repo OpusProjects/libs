@@ -10,8 +10,8 @@ Libs holds what several services need and none should own: reading a credential,
 in, answering on the web, looking after a configuration folder, keeping a git checkout up to date,
 sending an HTTP request, telling other systems what happened, writing the log, running scripts,
 knowing how each pull went, counting requests, running jobs on other hosts, telling when a cron
-expression runs next, telling when a recurrence rule runs next, and hiding secrets in what is
-printed. A fix lands in every service that uses it at once instead of being copied from one to the
+expression or a recurrence rule runs next, hiding secrets in what is printed, and getting a database
+ready. A fix lands in every service that uses it at once instead of being copied from one to the
 next.
 
 The crates live in one workspace and are released together under one tag. A service depends on the
@@ -34,6 +34,7 @@ ones it needs, and compiles nothing of the others.
 | `cron-rs` | Reads cron expressions, checks them when the configuration loads, and finds their next times |
 | `rrule-rs` | Reads recurrence rules (RFC 5545), checks them when the configuration loads, and finds their next times |
 | `redact-rs` | Hides secret values in a text, and in output that arrives in pieces |
+| `postgres-rs` | Connects a service to its PostgreSQL, checked and migrated, and lets one instance work |
 
 ---
 
@@ -64,6 +65,7 @@ ones it needs, and compiles nothing of the others.
 - **Cron schedules**: a wrong one fails the load, in UTC or a time zone, with clock changes defined
 - **Recurrence rules**: every other week, the last working day, ten times; checked at load
 - **Secrets out of the output**: values hidden also when they are split over several pieces of it
+- **A database that is ready**: waits for it, checks its version, migrates it, one instance at work
 - **Pinned by tag**: a service depends on a `vX.Y.Z` tag of this repository, never on `main`
 
 ---
@@ -87,6 +89,7 @@ ones it needs, and compiles nothing of the others.
 | [Cron](docs/cron.md) | `cron-rs`: the expressions, their next times, time zones, clock changes |
 | [Rrule](docs/rrule.md) | `rrule-rs`: the rules, their start, their next times, dates left out, clock changes |
 | [Redact](docs/redact.md) | `redact-rs`: hiding values in a text or a stream, which ones, addresses with a login |
+| [PostgreSQL](docs/postgres.md) | `postgres-rs`: the database section, connecting, migrations, a single instance |
 | [Development](docs/development.md) | The workspace, the CI gates, the tests, and using a local copy in a service |
 | [Releasing](docs/releasing.md) | How release-please cuts a version, and how a service moves to it |
 

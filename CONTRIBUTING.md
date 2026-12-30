@@ -88,8 +88,10 @@ services pin and the GitHub Release. See [docs/releasing.md](docs/releasing.md).
 
 ```bash
 cargo test --workspace --all-features    # every crate; needs git, no directory, Vault or network
+cargo test --workspace    # every crate; needs git and a PostgreSQL, no directory, Vault or network
 ```
 
 The Vault, LDAP and web tests talk to fakes on `127.0.0.1` and the git tests to temporary
-repositories, so the suite needs no external services. Every line of the crates runs in a test, and
-CI keeps it that way: see [docs/development.md](docs/development.md#tests-and-coverage).
+repositories. Only `postgres-rs` needs a real server, a throwaway PostgreSQL that `POSTGRES_TEST_URL`
+names. Every line of the crates runs in a test, and CI keeps it that way. Both are explained in
+[docs/development.md](docs/development.md#tests-and-coverage).

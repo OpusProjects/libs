@@ -18,6 +18,7 @@ members = [
     "crates/cron-rs",
     "crates/rrule-rs",
     "crates/redact-rs",
+    "crates/postgres-rs",
 ]
 
 [workspace.package]
@@ -61,6 +62,16 @@ getrandom = "0.4"
 # The same version as the services: metrics are recorded through one global
 # recorder per version of this crate, so with another one they would be lost.
 metrics = "0.25"
+# PostgreSQL. The same version as the services: the pool and the migrations go
+# from one to the other. No default features: they bring `any`, which only
+# serves programs that don't know their database. rustls on ring, as the other
+# crates here, and the system's certificates beside the configured one.
+sqlx = { version = "0.9", default-features = false, features = [
+    "migrate",
+    "postgres",
+    "runtime-tokio",
+    "tls-rustls-ring-native-roots",
+] }
 subtle = "2"
 tower = { version = "0.5", default-features = false, features = ["util"] }
 tracing-subscriber = "0.3"
