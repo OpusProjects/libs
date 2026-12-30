@@ -206,6 +206,21 @@ impl server::Handler for Connection {
                 tokio::spawn(async move { cut(&handle).await });
                 return Ok(());
             }
+            "play status lost" => {
+                tokio::spawn(async move {
+                    let _ = handle.exit_status_request(id, 0).await;
+                    cut(&handle).await;
+                });
+                return Ok(());
+            }
+            "play not closed" => {
+                tokio::spawn(async move {
+                    let _ = handle.exit_status_request(id, 3).await;
+                    let _ = handle.eof(id).await;
+                    cut(&handle).await;
+                });
+                return Ok(());
+            }
             "play signal" => {
                 tokio::spawn(async move {
                     let _ = handle

@@ -38,7 +38,8 @@ pub enum End {
     // The host closed the command without saying how it ended. Some old
     // servers never say it.
     NoStatus,
-    // The connection was lost: the command may still be running.
+    // The connection was lost: the command may still be running, or its
+    // output may lack its end.
     Lost,
 }
 
@@ -60,6 +61,8 @@ pub struct Running {
     // What the host said about the end, given out when the channel closes.
     end: Option<End>,
     over: bool,
+    // The host said that no more output follows.
+    whole: bool,
 }
 
 impl Session {
@@ -89,6 +92,7 @@ impl Session {
             _input: sending,
             end: None,
             over: false,
+            whole: false,
         })
     }
 }
@@ -120,10 +124,15 @@ impl Running {
                     self.over = true;
                     return Some(Piece::End(self.end.take().unwrap_or(End::NoStatus)));
                 }
+                Some(ChannelMsg::Eof) => self.whole = true,
                 Some(_) => {}
+                // Cut before the host closed it. The status may come before
+                // the last of the output, so it counts only when the host
+                // also said that no more output follows.
                 None => {
                     self.over = true;
-                    return Some(Piece::End(self.end.take().unwrap_or(End::Lost)));
+                    let end = self.end.take().filter(|_| self.whole);
+                    return Some(Piece::End(end.unwrap_or(End::Lost)));
                 }
             }
         }

@@ -73,6 +73,8 @@ async fn every_other_end_has_its_name() {
         ("play no status", End::NoStatus),
         ("play signal", End::Signal("KILL".to_string())),
         ("play lost", End::Lost),
+        ("play status lost", End::Lost),
+        ("play not closed", End::Code(3)),
     ] {
         let session = Session::connect(&endpoint(at), None).await.unwrap();
         let mut running = session.start(command, None).await.unwrap();
