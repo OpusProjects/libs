@@ -9,8 +9,8 @@ The libraries our web services share, written in Rust.
 Libs holds what several services need and none should own: reading a credential, signing a person
 in, answering on the web, looking after a configuration folder, keeping a git checkout up to date,
 sending an HTTP request, telling other systems what happened, writing the log, running scripts,
-knowing how each pull went, and counting requests. A fix lands in every service that uses it at once
-instead of being copied from one to the next.
+knowing how each pull went, counting requests, and getting a database ready. A fix lands in every
+service that uses it at once instead of being copied from one to the next.
 
 The crates live in one workspace and are released together under one tag. A service depends on the
 ones it needs, and compiles nothing of the others.
@@ -28,6 +28,7 @@ ones it needs, and compiles nothing of the others.
 | `connectors-rs` | Runs the scripts that connect a service to a system, with limits and no leaks |
 | `projects-rs` | Pulls the git projects of a service one at a time, and remembers how each pull went |
 | `metrics-rs` | Counts and times the requests of a service, and answers `/metrics` for Prometheus |
+| `postgres-rs` | Connects a service to its PostgreSQL, checked and migrated, and lets one instance work |
 
 ---
 
@@ -54,6 +55,7 @@ ones it needs, and compiles nothing of the others.
 - **Scripts in any language**: a clean environment, a time limit, and errors without secrets
 - **Pulls you can explain**: who started each one, how it ended, which commits, the last 50 kept
 - **Metrics for Prometheus**: requests by route, the memory and CPU of the process, open or behind a key
+- **A database that is ready**: waits for it, checks its version, migrates it, one instance at work
 - **Pinned by tag**: a service depends on a `vX.Y.Z` tag of this repository, never on `main`
 
 ---
@@ -73,6 +75,7 @@ ones it needs, and compiles nothing of the others.
 | [Connectors](docs/connectors.md) | `connectors-rs`: running a script, what it sees, its limits, errors and paths |
 | [Projects](docs/projects.md) | `projects-rs`: one pull of a checkout, its lock, the health and the history |
 | [Metrics](docs/metrics.md) | `metrics-rs`: the recorder, the requests, the process, who may read `/metrics` |
+| [PostgreSQL](docs/postgres.md) | `postgres-rs`: the database section, connecting, migrations, a single instance |
 | [Development](docs/development.md) | The workspace, the CI gates, the tests, and using a local copy in a service |
 | [Releasing](docs/releasing.md) | How release-please cuts a version, and how a service moves to it |
 

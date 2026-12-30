@@ -31,6 +31,19 @@ jobs:
     # cannot change without a commit, so re-running them would be noise.
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    # The one thing the tests don't bring themselves: a PostgreSQL, for
+    # postgres-rs. Each of its tests makes a database of its own in it.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1" --health-interval 3s
+          --health-timeout 3s --health-retries 20
+    env:
+      POSTGRES_TEST_URL: postgres://postgres:test@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v7
 
