@@ -10,9 +10,9 @@ Libs holds what several services need and none should own: reading a credential,
 in, answering on the web, looking after a configuration folder, keeping a git checkout up to date,
 sending an HTTP request, telling other systems what happened, writing the log, running scripts,
 knowing how each pull went, counting requests, running jobs on other hosts, telling when a cron
-expression or a recurrence rule runs next, hiding secrets in what is printed, and getting a database
-ready. A fix lands in every service that uses it at once instead of being copied from one to the
-next.
+expression or a recurrence rule runs next, hiding secrets in what is printed, getting a database
+ready, and launching automation jobs. A fix lands in every service that uses it at once instead of
+being copied from one to the next.
 
 The crates live in one workspace and are released together under one tag. A service depends on the
 ones it needs, and compiles nothing of the others.
@@ -35,6 +35,7 @@ ones it needs, and compiles nothing of the others.
 | `rrule-rs` | Reads recurrence rules (RFC 5545), checks them when the configuration loads, and finds their next times |
 | `redact-rs` | Hides secret values in a text, and in output that arrives in pieces |
 | `postgres-rs` | Connects a service to its PostgreSQL, checked and migrated, and lets one instance work |
+| `ascender-rs` | Launches the job templates of Ascender or AWX, follows the jobs and reads their output |
 
 ---
 
@@ -66,6 +67,7 @@ ones it needs, and compiles nothing of the others.
 - **Recurrence rules**: every other week, the last working day, ten times; checked at load
 - **Secrets out of the output**: values hidden also when they are split over several pieces of it
 - **A database that is ready**: waits for it, checks its version, migrates it, one instance at work
+- **Jobs on Ascender and AWX**: launch, follow, read and stop, and know if a failed launch may have started
 - **Pinned by tag**: a service depends on a `vX.Y.Z` tag of this repository, never on `main`
 
 ---
@@ -90,6 +92,7 @@ ones it needs, and compiles nothing of the others.
 | [Rrule](docs/rrule.md) | `rrule-rs`: the rules, their start, their next times, dates left out, clock changes |
 | [Redact](docs/redact.md) | `redact-rs`: hiding values in a text or a stream, which ones, addresses with a login |
 | [PostgreSQL](docs/postgres.md) | `postgres-rs`: the database section, connecting, migrations, a single instance |
+| [Ascender](docs/ascender.md) | `ascender-rs`: the runner item, launching a job, its errors, its state and output |
 | [Development](docs/development.md) | The workspace, the CI gates, the tests, and using a local copy in a service |
 | [Releasing](docs/releasing.md) | How release-please cuts a version, and how a service moves to it |
 

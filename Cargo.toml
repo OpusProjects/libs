@@ -19,6 +19,7 @@ members = [
     "crates/rrule-rs",
     "crates/redact-rs",
     "crates/postgres-rs",
+    "crates/ascender-rs",
 ]
 
 [workspace.package]

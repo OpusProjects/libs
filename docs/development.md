@@ -34,7 +34,8 @@ crates/
 ├── cron-rs/src/              # one file: the expression, its next times, the time zones
 ├── rrule-rs/src/             # one file: the rule, its start, its next times, the dates left out
 ├── redact-rs/src/            # redactor, automaton, address
-└── postgres-rs/src/          # config, connect, instance, error
+├── postgres-rs/src/          # config, connect, instance, error
+└── ascender-rs/src/          # runner, port, client
 docs/                         # this documentation, one page per crate
 release-please-config.json    # release-please: version files, changelog sections
 .release-please-manifest.json # the last released version
@@ -43,11 +44,11 @@ release-please-config.json    # release-please: version files, changelog section
 `config-rs` depends on `web-rs` (its errors and audit events) and on `auth-rs` (who a caller is, the
 API keys a reload swaps), `web-rs` on `auth-rs` and `secrets-rs` (the credentials it lists), and
 `auth-rs` on `secrets-rs` (the LDAP bind credential), never the reverse. `http-rs` depends on
-`secrets-rs` too, for the credentials a request reads, and `webhooks-rs` on both. `projects-rs`
-depends on `git-rs` and `secrets-rs`, and `metrics-rs` on `auth-rs` (who may read the page).
-`git-rs`, `logs-rs`, `connectors-rs`, `ssh-rs`, `cron-rs`, `rrule-rs`, `redact-rs` and `postgres-rs`
-depend on none of them. A service that only needs secrets, git, the log or scripts depends on that
-crate alone.
+`secrets-rs` too, for the credentials a request reads, and `webhooks-rs` and `ascender-rs` on both.
+`projects-rs` depends on `git-rs` and `secrets-rs`, and `metrics-rs` on `auth-rs` (who may read the
+page). `git-rs`, `logs-rs`, `connectors-rs`, `ssh-rs`, `cron-rs`, `rrule-rs`, `redact-rs` and
+`postgres-rs` depend on none of them. A service that only needs secrets, git, the log or scripts
+depends on that crate alone.
 
 ---
 
@@ -87,6 +88,7 @@ cron-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
 rrule-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
 redact-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
 postgres-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+ascender-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
 ```
 
 Every line names the same tag: the crates are released together, and two releases of a crate are two
@@ -120,6 +122,7 @@ cron-rs = { path = "../libs/crates/cron-rs" }
 rrule-rs = { path = "../libs/crates/rrule-rs" }
 redact-rs = { path = "../libs/crates/redact-rs" }
 postgres-rs = { path = "../libs/crates/postgres-rs" }
+ascender-rs = { path = "../libs/crates/ascender-rs" }
 ```
 
 Then run the service's own gates (`cargo clippy --all-targets -- -D warnings` and `cargo test`):
@@ -155,6 +158,7 @@ New code goes in the crate whose job it is, with its tests beside it.
   runs then, stays in the service.
 - **How a secret is hidden in what is printed:** `redact-rs`. Which values are secret stays with who knows them.
 - **How a service reaches its database, and works there alone:** `postgres-rs`. Its tables stay in the service.
+- **How a job of Ascender or AWX is launched and followed:** `ascender-rs`. Which one, and when, stays in the service.
 - **How the log is written:** `logs-rs`. What is logged, and when, stays where it happens.
 - **Something new that two services need:** a crate of its own under `crates/`, with a page in `docs/`.
 - **Anything one service needs and the others do not:** in that service, not here.
@@ -186,15 +190,13 @@ Every line of the crates runs in a test, and the `test` check fails a pull reque
 | `cron-rs/src/lib.rs` | Expressions, right and wrong, and their times on the days the clocks change in Madrid |
 | `rrule-rs/src/lib.rs` | The examples of the RFC with the dates it lists, clock changes in Madrid, rules without a time |
 | `redact-rs/tests/redact_test.rs` | Texts and streams with random splits, against a slow search that is easy to believe |
-
-The suite needs `git`, `pgrep`, `timeout` and a `python3` with `venv`, and no directory, Vault, SSH
-server or network. The two `no_*` files are their own test binaries because each changes `PATH` for
-the whole process. Test code under `tests/` is not counted by `cargo llvm-cov`, which is why the fakes and helpers live there.
 | `postgres-rs/tests/` | A real PostgreSQL, and servers that are starting, have no TLS, never answer or go silent |
+| `ascender-rs/tests/` | The client over real HTTP, against a small controller that answers what each test says |
 
-The suite needs `git`, a `python3` with `venv` and a PostgreSQL, and no directory, Vault or network. The two
-`no_*` files are their own test binaries because each changes `PATH` for the whole process. Test code
-under `tests/` is not counted by `cargo llvm-cov`, which is why the fakes and helpers live there.
+The suite needs `git`, `pgrep`, `timeout`, a `python3` with `venv` and a PostgreSQL, and no
+directory, Vault, SSH server or network. The two `no_*` files are their own test binaries because
+each changes `PATH` for the whole process. Test code under `tests/` is not counted by `cargo
+llvm-cov`, which is why the fakes and helpers live there.
 
 ```bash
 cargo llvm-cov --workspace --all-features --summary-only    # the number CI checks (lines: 100%)
@@ -213,5 +215,5 @@ there: give them a throwaway one. In CI it is a service of the `test` job. Witho
 docker run --rm -d --name libs-postgres -e POSTGRES_PASSWORD=test -p 127.0.0.1:5433:5432 postgres:18
 export POSTGRES_TEST_URL=postgres://postgres:test@127.0.0.1:5433/postgres
 
-cargo test --workspace --exclude postgres-rs       # everything else, without a PostgreSQL
+cargo test --workspace --all-features --exclude postgres-rs       # everything else, without a PostgreSQL
 ```

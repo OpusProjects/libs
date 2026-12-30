@@ -65,10 +65,10 @@ These crates are libraries that services build on; six rules keep them that way:
    against your branch (see [docs/development.md](docs/development.md#working-on-a-service-against-a-local-copy)).
 
 `config-rs` depends on `web-rs` and `auth-rs`, `web-rs` on `auth-rs` and `secrets-rs`, and
-`auth-rs` and `http-rs` on `secrets-rs`; `webhooks-rs` depends on `http-rs` and
-`secrets-rs`, `projects-rs` on `git-rs` and `secrets-rs`, and `metrics-rs` on `auth-rs`.
-`git-rs`, `logs-rs`, `connectors-rs`, `ssh-rs`, `cron-rs`, `rrule-rs` and `redact-rs` depend
-on none of them. Never the reverse.
+`auth-rs` and `http-rs` on `secrets-rs`; `webhooks-rs` and `ascender-rs` depend on `http-rs`
+and `secrets-rs`, `projects-rs` on `git-rs` and `secrets-rs`, and `metrics-rs` on `auth-rs`.
+`git-rs`, `logs-rs`, `connectors-rs`, `ssh-rs`, `cron-rs`, `rrule-rs`, `redact-rs` and
+`postgres-rs` depend on none of them. Never the reverse.
 
 ## Code comments
 
@@ -87,8 +87,7 @@ services pin and the GitHub Release. See [docs/releasing.md](docs/releasing.md).
 ## Running the test suite
 
 ```bash
-cargo test --workspace --all-features    # every crate; needs git, no directory, Vault or network
-cargo test --workspace    # every crate; needs git and a PostgreSQL, no directory, Vault or network
+cargo test --workspace --all-features    # needs git and a PostgreSQL, no directory, Vault or network
 ```
 
 The Vault, LDAP and web tests talk to fakes on `127.0.0.1` and the git tests to temporary
