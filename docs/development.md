@@ -31,7 +31,8 @@ crates/
 ├── projects-rs/src/          # checkout, health, defaults
 ├── metrics-rs/src/           # recorder, requests, process, access
 ├── ssh-rs/src/               # connect, known_hosts, run, script, job, windows
-└── cron-rs/src/              # one file: the expression, its next times, the time zones
+├── cron-rs/src/              # one file: the expression, its next times, the time zones
+└── rrule-rs/src/             # one file: the rule, its start, its next times, the dates left out
 docs/                         # this documentation, one page per crate
 release-please-config.json    # release-please: version files, changelog sections
 .release-please-manifest.json # the last released version
@@ -42,8 +43,8 @@ API keys a reload swaps), `web-rs` on `auth-rs` and `secrets-rs` (the credential
 `auth-rs` on `secrets-rs` (the LDAP bind credential), never the reverse. `http-rs` depends on
 `secrets-rs` too, for the credentials a request reads, and `webhooks-rs` on both. `projects-rs`
 depends on `git-rs` and `secrets-rs`, and `metrics-rs` on `auth-rs` (who may read the page).
-`git-rs`, `logs-rs`, `connectors-rs`, `ssh-rs` and `cron-rs` depend on none of them. A service that
-only needs secrets, git, the log or scripts depends on that crate alone.
+`git-rs`, `logs-rs`, `connectors-rs`, `ssh-rs`, `cron-rs` and `rrule-rs` depend on none of them. A
+service that only needs secrets, git, the log or scripts depends on that crate alone.
 
 ---
 
@@ -80,6 +81,7 @@ projects-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
 metrics-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
 ssh-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
 cron-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+rrule-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
 ```
 
 Every line names the same tag: the crates are released together, and two releases of a crate are two
@@ -110,6 +112,7 @@ projects-rs = { path = "../libs/crates/projects-rs" }
 metrics-rs = { path = "../libs/crates/metrics-rs" }
 ssh-rs = { path = "../libs/crates/ssh-rs" }
 cron-rs = { path = "../libs/crates/cron-rs" }
+rrule-rs = { path = "../libs/crates/rrule-rs" }
 ```
 
 Then run the service's own gates (`cargo clippy --all-targets -- -D warnings` and `cargo test`):
@@ -140,6 +143,7 @@ New code goes in the crate whose job it is, with its tests beside it.
 - **What every service measures of itself:** `metrics-rs`. The numbers of what it does stay in the service.
 - **How something runs on another host:** `ssh-rs`. What to run, where and when stays in the service.
 - **How a cron expression is read, and when it runs next:** `cron-rs`. Waiting for that time, and what
+- **How a recurrence rule is read, and when it runs next:** `rrule-rs`. Waiting for that time, and what
   runs then, stays in the service.
 - **How the log is written:** `logs-rs`. What is logged, and when, stays where it happens.
 - **Something new that two services need:** a crate of its own under `crates/`, with a page in `docs/`.
@@ -170,6 +174,7 @@ Every line of the crates runs in a test, and the `test` check fails a pull reque
 | `metrics-rs/tests/` | A small service that counts its requests, and the page that a scraper reads |
 | `ssh-rs/tests/` | A real SSH server inside the test that runs what it is sent: sessions, jobs and their ends |
 | `cron-rs/src/lib.rs` | Expressions, right and wrong, and their times on the days the clocks change in Madrid |
+| `rrule-rs/src/lib.rs` | The examples of the RFC with the dates it lists, clock changes in Madrid, rules without a time |
 
 The suite needs `git`, `pgrep`, `timeout` and a `python3` with `venv`, and no directory, Vault, SSH
 server or network. The two `no_*` files are their own test binaries because each changes `PATH` for

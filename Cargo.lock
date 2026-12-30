@@ -1896,6 +1896,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "occur"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c7c29d359f456452660fdd2d00b243e27bd503a93f02d4f84934b04e311941d5"
+dependencies = [
+ "jiff",
+ "jiff-tzdb",
+]
+
+[[package]]
 name = "oid-registry"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2426,6 +2436,14 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "rrule-rs"
+version = "0.8.0"
+dependencies = [
+ "jiff",
+ "occur",
 ]
 
 [[package]]

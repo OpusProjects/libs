@@ -67,8 +67,8 @@ These crates are libraries that services build on; six rules keep them that way:
 `config-rs` depends on `web-rs` and `auth-rs`, `web-rs` on `auth-rs` and `secrets-rs`, and
 `auth-rs` and `http-rs` on `secrets-rs`; `webhooks-rs` depends on `http-rs` and
 `secrets-rs`, `projects-rs` on `git-rs` and `secrets-rs`, and `metrics-rs` on `auth-rs`.
-`git-rs`, `logs-rs`, `connectors-rs`, `ssh-rs` and `cron-rs` depend on none of them. Never
-the reverse.
+`git-rs`, `logs-rs`, `connectors-rs`, `ssh-rs`, `cron-rs` and `rrule-rs` depend on none of
+them. Never the reverse.
 
 ## Code comments
 
